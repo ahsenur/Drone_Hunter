@@ -171,6 +171,7 @@ class DemoOrchestrator:
                 self.thermal_analyzer = ThermalYoloAnalyzer(
                     self._resolve(self.thermal_cfg.get("model_path", "models/thermal_drone.pt")),
                     confidence=float(self.thermal_cfg.get("confidence", 0.35)),
+                    imgsz=int(self.thermal_cfg.get("imgsz", 640)),
                 )
             else:
                 self.thermal_analyzer = ThermalSignatureAnalyzer(

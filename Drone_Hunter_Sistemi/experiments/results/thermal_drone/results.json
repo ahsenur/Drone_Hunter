@@ -1,26 +1,26 @@
 {
   "name": "thermal_drone",
   "base_model": "yolov8n.pt",
-  "epochs": 50,
-  "imgsz": 640,
-  "train_minutes": 75.2,
+  "epochs": 30,
+  "imgsz": 1280,
+  "train_minutes": 152.4,
   "eval_split": "test",
-  "mAP50": 0.3176,
-  "mAP50_95": 0.1507,
-  "precision": 0.4738,
-  "recall": 0.4455,
+  "mAP50": 0.3467,
+  "mAP50_95": 0.1738,
+  "precision": 0.4569,
+  "recall": 0.4129,
   "size_eval": {
     "conf": 0.25,
     "images": 3000,
     "kucuk": {
-      "yakalanan": 777,
+      "yakalanan": 944,
       "toplam": 1741,
-      "recall": 0.4463
+      "recall": 0.5422
     },
     "orta": {
-      "yakalanan": 63,
+      "yakalanan": 55,
       "toplam": 82,
-      "recall": 0.7683
+      "recall": 0.6707
     },
     "buyuk": {
       "yakalanan": 0,
@@ -34,8 +34,8 @@
     "conf": 0.25,
     "drone_kare_yakalama": {
       "CLOSE": {
-        "oran": 0.8471,
-        "pay": 216,
+        "oran": 0.8824,
+        "pay": 225,
         "kare": 255
       },
       "DISTANT": {
@@ -44,25 +44,25 @@
         "kare": 376
       },
       "MEDIUM": {
-        "oran": 0.6967,
-        "pay": 611,
+        "oran": 0.8381,
+        "pay": 735,
         "kare": 877
       }
     },
     "yanlis_drone_alarmi": {
       "AIRPLANE": {
-        "oran": 0.0775,
-        "pay": 54,
+        "oran": 0.0603,
+        "pay": 42,
         "kare": 697
       },
       "BIRD": {
-        "oran": 0.101,
-        "pay": 77,
+        "oran": 0.1168,
+        "pay": 89,
         "kare": 762
       },
       "HELICOPTER": {
-        "oran": 0.2393,
-        "pay": 123,
+        "oran": 0.2529,
+        "pay": 130,
         "kare": 514
       }
     }

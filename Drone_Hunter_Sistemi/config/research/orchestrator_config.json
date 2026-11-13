@@ -41,6 +41,7 @@
     "detector": "hotspot",
     "model_path": "models/thermal_drone.pt",
     "confidence": 0.35,
+    "imgsz": 1280,
     "video_path": null
   },
   "stm32": {

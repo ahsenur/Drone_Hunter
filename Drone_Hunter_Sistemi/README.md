@@ -199,22 +199,27 @@ Veri: **Svanstrom IR videolari** (akustik testte kullanilan veri setinin kizilot
 - Sistemde: `thermal.enabled = true`, `thermal.detector = "yolo"`; kamera yoksa `thermal.video_path` ile bir IR videosu.
 - Alternatif: Anti-UAV icin `ml/thermal/prepare_thermal.py` + `run_thermal.ps1` (dogrulanmadi).
 
-### Sonuc (13 Kasim 2026, YOLOv8n, 640 px) - kismen basarili
+### Sonuc (13 Kasim 2026, YOLOv8n) - kismen basarili
 
 Test: 55 video (14 orta, 6 uzak, 4 yakin mesafe drone videosu + 31 kus/ucak/helikopter), egitimde hic kullanilmadi. Esik 0.25.
 
-| Olcu | Kisa deneme (her 15. kare, 10 epoch) | Tam (her 5. kare, erken durma: en iyi epoch 12/27) |
-|---|---|---|
-| Drone yakalama - YAKIN (kare) | 0.86 | 0.85 |
-| Drone yakalama - ORTA | 0.94 | 0.70 |
-| Drone yakalama - UZAK | 0.03 | **0.00** |
-| Kus karesinde "drone" deme | 0.17 | 0.10 |
-| Ucak karesinde "drone" deme | 0.08 | 0.08 |
-| Helikopter karesinde "drone" deme | 0.33 | 0.24 |
-| mAP50 (4 sinif) | 0.34 | 0.32 |
+| Olcu | Kisa deneme (640 px, her 15. kare, 10 epoch) | Tam (640 px, her 5. kare, erken durma) | **Tam, 1280 px (30 epoch, 2.5 saat) - kullanilan model** |
+|---|---|---|---|
+| Drone yakalama - YAKIN (kare) | 0.86 | 0.85 | **0.88** |
+| Drone yakalama - ORTA | 0.94 | 0.70 | **0.84** |
+| Drone yakalama - UZAK | 0.03 | 0.00 | **0.00** |
+| Kus karesinde "drone" deme | 0.17 | 0.10 | 0.12 |
+| Ucak karesinde "drone" deme | 0.08 | 0.08 | 0.06 |
+| Helikopter karesinde "drone" deme | 0.33 | 0.24 | 0.25 |
+| mAP50 (4 sinif) | 0.34 | 0.32 | 0.35 |
+| Cikarim suresi (RTX 4050) | 2.8 ms | 2.7 ms | 11.3 ms |
 
 Yorum ve sinirlar:
-- **Uzak drone tespit edilemiyor.** 320x256 IR karede uzak drone birkac piksel; 640'a buyutmek yetmiyor. Siradaki deney: `-Imgsz 1280`.
+- **Uzak drone tespit edilemiyor; 1280 px de cozmedi** (376 uzak drone karesinin hicbiri). 320x256 IR karede uzak drone
+  birkac pikseldir; goruntuyu buyutmek yeni bilgi eklemez. Kucuk nesne icin ozel yaklasimlar (ardisik kare farki /
+  hareket ipucu, P2 kucuk-nesne katmani, daha yuksek cozunurluklu sensor) gelecek calisma.
+- 1280 px orta mesafede belirgin kazandirdi (0.70 -> 0.84), yanlis alarmlari degistirmedi; bedeli 4 kat cikarim suresi
+  (11 ms, gercek zaman icin hala yeterli). Sistemde bu model kullaniliyor (`thermal.imgsz = 1280`).
 - Tam egitim yanlis alarmlari azaltti (helikopter 0.33 -> 0.24, kus 0.17 -> 0.10) ama orta mesafe yakalama dustu: model daha temkinli.
   Test yalnizca 14 orta mesafe videosu oldugu icin iki kosu arasindaki fark kismen gurultu olabilir.
 - Dogrulama mAP50 ~0.55, test 0.32: 255 egitim videosu ve kareleri birbirine cok benzer; model veri cesitliligiyle sinirli.

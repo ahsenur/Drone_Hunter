@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import time
 from typing import Dict, Optional
 
 from integration import TargetEvent, build_target_event
@@ -9,6 +10,7 @@ from research_core.friend_foe_classifier import FriendFoeClassifier
 from research_core.mission_profiles import MissionProfile
 from research_core.resilience_manager import ResilienceManager
 from research_core.threat_scoring import ThreatScorer
+from tracking import BearingTracker
 
 
 @dataclass
@@ -35,12 +37,17 @@ class MultiSensorPipeline:
         profile: MissionProfile,
         classifier: FriendFoeClassifier | None = None,
         aggregation: str = "mean",
+        use_tracker: bool = True,
+        tracker: BearingTracker | None = None,
     ) -> None:
         self.profile = profile
         self.fusion = FusionCenter()
         self.scorer = ThreatScorer(profile, aggregation=aggregation)
         self.classifier = classifier or FriendFoeClassifier()
         self.resilience = ResilienceManager()
+        # Kalman + zaman siralama tamponu. Iz dogrulanmadan (min_hits) once
+        # eski agirlikli ortalama kullanilir, sonra aciyi iz verir.
+        self.tracker = tracker if tracker is not None else (BearingTracker() if use_tracker else None)
 
     def process(
         self,
@@ -73,6 +80,21 @@ class MultiSensorPipeline:
             thermal_event=thermal_event,
         )
 
+        track_meta = None
+        angle_source = "weighted_mean"
+        fused_angle = fused.angle_deg
+        if self.tracker is not None:
+            t_now = time.time() if now is None else float(now)
+            for event in (radar_event, vision_event, acoustic_event, thermal_event):
+                self.tracker.push(event)
+            self.tracker.step(t_now)
+            estimate = self.tracker.estimate(t_now)
+            if estimate is not None:
+                track_meta = estimate.to_dict()
+                if estimate.confirmed and fused.target_detected:
+                    fused_angle = estimate.angle_deg
+                    angle_source = "kalman"
+
         active_events = [event for event in (radar_event, vision_event, acoustic_event, thermal_event) if event and event.target_detected]
         threat_score = self.scorer.score_events(active_events)
         classified = self.scorer.classify(threat_score)
@@ -85,7 +107,7 @@ class MultiSensorPipeline:
             source="fusion",
             target_detected=fused.target_detected,
             target_id=fused.target_id,
-            angle_deg=fused.angle_deg,
+            angle_deg=fused_angle,
             distance_m=fused.distance_m,
             confidence=max(fused.confidence, threat_score),
             threat_level=classified,
@@ -105,6 +127,9 @@ class MultiSensorPipeline:
                 "stale_sources": stale_sources,
                 "source_ages_s": ages,
                 "sensor_status": sensor_status,
+                "angle_source": angle_source,
+                "weighted_mean_angle_deg": fused.angle_deg,
+                "track": track_meta,
             },
         )
 

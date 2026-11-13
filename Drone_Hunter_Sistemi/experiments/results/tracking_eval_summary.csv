@@ -1,0 +1,7 @@
+scenario,method,rmse_all,rmse_clear,rmse_fog,late_dropped_mean
+kamera_yavas,A_weighted_mean,5.674,4.183,9.259,
+kamera_yavas,B_kalman_no_buffer,2.452,2.201,3.197,121.4
+kamera_yavas,C_kalman_heap,2.149,1.595,3.512,0.0
+akustik_yavas,A_weighted_mean,5.26,3.646,8.838,
+akustik_yavas,B_kalman_no_buffer,2.094,1.356,3.725,253.6
+akustik_yavas,C_kalman_heap,2.642,2.046,4.165,0.0

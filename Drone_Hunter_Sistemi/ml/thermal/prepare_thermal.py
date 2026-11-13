@@ -132,6 +132,12 @@ def main():
         print(f"ornek: {d} | video: {v} | kare etiketi: {len(rects)} | drone olan: {sum(exist)} | ilk kutu: "
               f"{next((r for e, r in zip(exist, rects) if e), None)}")
         return
+    # Onceki hazirliktan kalan dosyalar yeni alt kumeye karismasin (Ultralytics etiket onbellegi dahil).
+    for sub in ("images", "labels"):
+        if (out / sub).exists():
+            import shutil
+            print(f"eski {out / sub} siliniyor")
+            shutil.rmtree(out / sub)
     totals = {}
     for k, (d, js, v) in enumerate(seqs):
         split = split_of(d, root)

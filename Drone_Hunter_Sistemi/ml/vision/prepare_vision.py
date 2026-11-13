@@ -99,6 +99,12 @@ def inspect(raw):
 
 
 def convert(raw, out, max_train, val_fraction):
+    # Onceki hazirliktan kalan dosyalar yeni alt kumeye karismasin (Ultralytics etiket onbellegi dahil).
+    for sub in ("images", "labels"):
+        if (out / sub).exists():
+            import shutil
+            print(f"eski {out / sub} siliniyor")
+            shutil.rmtree(out / sub)
     stats = {"train": [0, 0, 0], "val": [0, 0, 0], "test": [0, 0, 0]}   # goruntu, kutu, bos
     train_files = parquet_files(raw, "train")
     test_files = parquet_files(raw, "test")
@@ -112,14 +118,15 @@ def convert(raw, out, max_train, val_fraction):
 
     for fi, (f, n) in enumerate(zip(train_files, sizes)):
         val_mask = contiguous_val_mask(n, val_fraction)
+        # Alt kume orani dogrulamaya da uygulanir; yoksa --max-train 5000 iken dogrulama
+        # (51 binin %10'u = ~5 bin) egitimden buyuk olur ve her epoch'u bosuna uzatir.
         step = 1.0 / keep_ratio
-        next_keep = 0.0
+        next_keep = {"train": 0.0, "val": float(np.argmax(val_mask)) if val_mask.any() else 0.0}
         for i, row in enumerate(iter_rows(f)):
             split = "val" if val_mask[i] else "train"
-            if split == "train":
-                if i < next_keep:
-                    continue
-                next_keep += step
+            if i < next_keep[split]:
+                continue
+            next_keep[split] += step
             s = row_to_sample(row)
             if s is None:
                 continue

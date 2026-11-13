@@ -48,6 +48,14 @@ Bu bir arastirma prototipidir; saha dogrulamasi yapilmamistir.
    Kaynak basina olcum gurultusu guvenle olceklenir, kapi testi (NIS) aykiri olcumu eler, cikis "simdi"ye ileri
    tahmin edilir. `MultiSensorPipeline` varsayilan olarak kullanir (`use_tracker=False` ile kapatilir);
    cikista `metadata.angle_source` ("kalman" / "weighted_mean") ve `metadata.track` bulunur.
+10. **Tehdit oncelik kuyrugu** (`src/tracking/threat_queue.py`): hedefler en yakina gore degil, korunan bolgeye
+   **tahmini varis zamanina** gore siralanir (min-heap). Yaklasma hizi son 3 sn'deki mesafe olcumlerine oturtulan
+   dogrudan bulunur; anahtar mutlak varis anidir, bu yuzden saat ilerledikce eskimez. Guncellemede eski girdi silinmez,
+   surumu eskir (tembel silme): guncelleme O(log n). Uzaklasan/duran hedefler sona, kendi aralarinda tehdit skoruna gore.
+   Cikista `metadata.eta_s`, `closing_speed_mps`, `range_source` ve ilk 5 hedeflik `threat_queue` bulunur.
+   **Sinir:** ETA, mesafe olcumu kadar iyidir; akustik mesafe yaklasik oldugu icin `range_source == "acoustic"`
+   iken ETA kaba bir tahmindir. Veri iliskilendirme olmadigindan pipeline su an tek hedef (`T1`) besler;
+   kuyruk coklu hedefe hazirdir ve testleri coklu hedefle yapilir.
 
 ## Testler
 

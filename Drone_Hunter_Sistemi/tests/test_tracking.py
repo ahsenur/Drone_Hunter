@@ -8,7 +8,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from integration import build_target_event
-from tracking import BearingKalmanFilter, BearingTracker, EventReorderBuffer, wrap_deg
+from tracking import BearingKalmanFilter, BearingTracker, EventReorderBuffer, ThreatPriorityQueue, wrap_deg
 
 
 def ev(source, t, angle, conf=0.9):
@@ -111,6 +111,79 @@ class TrackerTest(unittest.TestCase):
         tr.push(e); tr.step(1.0)
         tr.push(e); tr.step(1.1)
         self.assertEqual(tr.hits, 1)
+
+
+class ThreatQueueTest(unittest.TestCase):
+    @staticmethod
+    def feed(q, tid, r0, v, t0=0.0, n=5, dt=0.25, score=0.5):
+        for i in range(n):
+            t = t0 + i * dt
+            q.update(tid, t, r0 - v * t, score)
+
+    def test_earliest_arrival_first_not_nearest(self):
+        q = ThreatPriorityQueue()
+        self.feed(q, "uzak_hizli", r0=300.0, v=30.0)    # ~10 sn
+        self.feed(q, "yakin_yavas", r0=100.0, v=2.0)    # ~50 sn
+        self.assertEqual(q.peek().target_id, "uzak_hizli")
+        eta = q.peek().eta_s(now=1.0)
+        self.assertAlmostEqual(eta, (300.0 - 30.0 * 1.0) / 30.0 - 0.0, delta=0.1)
+
+    def test_receding_target_goes_last_and_score_breaks_ties(self):
+        q = ThreatPriorityQueue()
+        self.feed(q, "uzaklasan", r0=50.0, v=-5.0, score=0.9)
+        self.feed(q, "duran_dusuk", r0=80.0, v=0.0, score=0.2)
+        self.feed(q, "yaklasan", r0=200.0, v=10.0, score=0.1)
+        order = [d["target_id"] for d in q.ordered(now=1.0)]
+        self.assertEqual(order, ["yaklasan", "uzaklasan", "duran_dusuk"])
+        self.assertIsNone(q.ordered(now=1.0)[1]["eta_s"])
+
+    def test_update_reorders_lazily(self):
+        q = ThreatPriorityQueue()
+        self.feed(q, "a", r0=300.0, v=30.0)
+        self.feed(q, "b", r0=300.0, v=10.0)
+        self.assertEqual(q.peek().target_id, "a")
+        for i in range(5, 15):                       # "a" durur, "b" hizlanir
+            t = i * 0.25
+            q.update("a", t, 300.0 - 30.0 * 1.0, 0.5)
+            q.update("b", t, 300.0 - 10.0 * 1.0 - 60.0 * (t - 1.0), 0.5)
+        self.assertEqual(q.peek().target_id, "b")
+        self.assertEqual(q.pop().target_id, "b")
+        self.assertEqual(q.peek().target_id, "a")
+
+    def test_insufficient_history_has_no_eta(self):
+        q = ThreatPriorityQueue()
+        q.update("x", 0.0, 100.0, 0.5)
+        self.assertIsNone(q.peek().closing_speed_mps)
+        self.assertIsNone(q.peek().eta_s(0.0))
+
+    def test_prune_removes_lost_targets(self):
+        q = ThreatPriorityQueue(max_age_s=1.0)
+        self.feed(q, "a", r0=100.0, v=10.0)
+        self.assertEqual(q.prune(now=10.0), ["a"])
+        self.assertIsNone(q.peek())
+
+    def test_heap_stays_bounded(self):
+        q = ThreatPriorityQueue()
+        for i in range(2000):
+            q.update("a", i * 0.1, 1000.0 - i, 0.5)
+        self.assertLess(len(q._heap), 100)
+
+    def test_pipeline_reports_eta(self):
+        from research_core.mission_profiles import load_profile
+        from research_core.multi_sensor_pipeline import MultiSensorPipeline
+        pipe = MultiSensorPipeline(load_profile(ROOT / "config/research/campus_perimeter_profile.json"))
+        res = None
+        for i in range(8):
+            t = 100.0 + i * 0.25
+            e = build_target_event(source="vision", target_detected=True, target_id="v1", angle_deg=30.0,
+                                   distance_m=120.0 - 8.0 * (t - 100.0), confidence=0.9,
+                                   threat_level="medium", timestamp=t)
+            res = pipe.process(vision_event=e, now=t)
+        meta = res.fused_event.metadata
+        self.assertAlmostEqual(meta["closing_speed_mps"], 8.0, delta=0.1)
+        self.assertAlmostEqual(meta["eta_s"], (120.0 - 8.0 * 1.75) / 8.0, delta=0.2)
+        self.assertEqual(meta["range_source"], "vision")
+        self.assertEqual(meta["threat_queue"][0]["target_id"], "T1")
 
 
 if __name__ == "__main__":

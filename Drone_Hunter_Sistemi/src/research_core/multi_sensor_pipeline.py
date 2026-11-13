@@ -10,7 +10,7 @@ from research_core.friend_foe_classifier import FriendFoeClassifier
 from research_core.mission_profiles import MissionProfile
 from research_core.resilience_manager import ResilienceManager
 from research_core.threat_scoring import ThreatScorer
-from tracking import BearingTracker
+from tracking import BearingTracker, ThreatPriorityQueue
 
 
 @dataclass
@@ -39,6 +39,7 @@ class MultiSensorPipeline:
         aggregation: str = "mean",
         use_tracker: bool = True,
         tracker: BearingTracker | None = None,
+        threat_queue: ThreatPriorityQueue | None = None,
     ) -> None:
         self.profile = profile
         self.fusion = FusionCenter()
@@ -48,6 +49,12 @@ class MultiSensorPipeline:
         # Kalman + zaman siralama tamponu. Iz dogrulanmadan (min_hits) once
         # eski agirlikli ortalama kullanilir, sonra aciyi iz verir.
         self.tracker = tracker if tracker is not None else (BearingTracker() if use_tracker else None)
+        # Hedefleri tahmini varis zamanina gore siralayan min-heap (src/tracking/threat_queue.py).
+        self.threats = threat_queue if threat_queue is not None else ThreatPriorityQueue()
+
+    # Veri iliskilendirme olmadigi icin (BearingTracker ile ayni varsayim) aktif her
+    # olay tek hedefe ait sayilir. Coklu hedef gelince bu, iz kimligiyle degisecek.
+    SINGLE_TARGET_ID = "T1"
 
     def process(
         self,
@@ -98,6 +105,7 @@ class MultiSensorPipeline:
         active_events = [event for event in (radar_event, vision_event, acoustic_event, thermal_event) if event and event.target_detected]
         threat_score = self.scorer.score_events(active_events)
         classified = self.scorer.classify(threat_score)
+        eta_meta = self._update_threats(active_events, fused, threat_score, now)
         friend_foe = self.classifier.evaluate(fused)
         resilience_state = self.resilience.assess(
             radar_event, vision_event, acoustic_event, sensor_status=sensor_status
@@ -130,6 +138,7 @@ class MultiSensorPipeline:
                 "angle_source": angle_source,
                 "weighted_mean_angle_deg": fused.angle_deg,
                 "track": track_meta,
+                **eta_meta,
             },
         )
 
@@ -152,6 +161,25 @@ class MultiSensorPipeline:
             stale_sources=stale_sources,
             sensor_status=sensor_status,
         )
+
+    def _update_threats(self, active_events, fused: TargetEvent, threat_score: float, now: Optional[float]) -> Dict[str, object]:
+        t_now = time.time() if now is None else float(now)
+        self.threats.prune(t_now)
+        ranged = [e for e in active_events if e.distance_m is not None]
+        entry = None
+        range_source = None
+        if fused.target_detected and ranged:
+            nearest = min(ranged, key=lambda e: e.distance_m)
+            range_source = nearest.source
+            entry = self.threats.update(
+                self.SINGLE_TARGET_ID, nearest.timestamp, nearest.distance_m, threat_score, range_source=range_source
+            )
+        return {
+            "eta_s": entry.eta_s(t_now) if entry is not None else None,
+            "closing_speed_mps": entry.closing_speed_mps if entry is not None else None,
+            "range_source": range_source,
+            "threat_queue": self.threats.ordered(t_now, k=5),
+        }
 
     def _decide_operating_mode(
         self,

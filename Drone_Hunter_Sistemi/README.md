@@ -17,7 +17,7 @@ Bu bir arastirma prototipidir; saha dogrulamasi yapilmamistir.
 | Akustik mesafe | Yaklasik/uydurma | Enerjiden formulle uretiliyor, fiziksel olcum degil. |
 | Akustik yon (TDOA) | **Algoritma var, sentetik testte dogrulandi** | `src/acoustic_engine/tdoa.py` (GCC-PHAT). Iki mikrofonlu donanimda test edilmedi, orchestrator'a bagli degil. |
 | Radar | **Simulasyon** | ROS2 turtlesim (`external/`). `Delta`, hedef yon dogrusu ile sabit bir hiperbol arasindaki kesisim diskriminantidir; konumlama degil geometrik testtir. Ayrintilar: `external/README.md`. |
-| Fuzyon | Calisiyor (kural tabanli) | Agirlikli aci ortalamasi, taze olay secimi. Veri iliskilendirme yok (aktif her sey tek hedef). |
+| Fuzyon | Calisiyor | **Yeni:** yon (aci) icin Kalman filtresi + zaman damgasina gore min-heap siralama tamponu (`src/tracking/`). Iz dogrulanana kadar eski agirlikli ortalama kullanilir. Olcum gurultuleri (R) varsayimsal. Veri iliskilendirme yok (aktif her sey tek hedef). |
 | Zaman asimi / bayat veri | **Yeni, testli** | Kaynak basina azami olay yasi; asan olay fuzyondan cikar. |
 | Sensor sagligi | **Yeni, testli** | OK / STALE / FAULT / UNKNOWN. "Hedef yok" ile "sensor bozuk" ayrilir. |
 | RF bozulma modu | Kismen | Tetikleyici 1: radar metninde "ILETISIM KESINTISI" (`Delta>0` etiketi, simulasyonda neredeyse hep aktif, RF olcumu degil). Tetikleyici 2 (yeni): radar heartbeat zaman asimi. Gercek jammer testi yok. |
@@ -43,6 +43,11 @@ Bu bir arastirma prototipidir; saha dogrulamasi yapilmamistir.
 6. **Secilebilir birlestirme kurali** (`ThreatScorer(aggregation="mean"|"noisy_or")`). Varsayilan hala `mean`.
 7. **TDOA yon kestirimi** (`acoustic_engine/tdoa.py`), sentetik testte dogrulandi.
 8. **Goreli yollar**: config'teki mutlak `C:/Users/...` yollari kaldirildi.
+9. **Kalman takibi ve siralama tamponu** (`src/tracking/`): sensorler farkli gecikmelerle geldigi icin olaylar once
+   olcum zamanina gore bir min-heap'te bekletilir, sonra sirayla aci + acisal hiz durumlu Kalman filtresine verilir.
+   Kaynak basina olcum gurultusu guvenle olceklenir, kapi testi (NIS) aykiri olcumu eler, cikis "simdi"ye ileri
+   tahmin edilir. `MultiSensorPipeline` varsayilan olarak kullanir (`use_tracker=False` ile kapatilir);
+   cikista `metadata.angle_source` ("kalman" / "weighted_mean") ve `metadata.track` bulunur.
 
 ## Testler
 
@@ -51,6 +56,7 @@ Bu klasorden (`Drone_Hunter_Sistemi/`) PowerShell'de:
     $env:PYTHONPATH = "src"
     python tests\test_degradation.py
     python tests\test_tdoa.py
+    python tests\test_tracking.py
 
 
 TDOA testi idealize sentetik sinyal kullanir (yansima, ruzgar, mikrofon farki yok); gercek ortamdaki
@@ -69,11 +75,65 @@ tutmaktir. Gercek kayitlar gelince `build_stream` benzeri bir fonksiyonla ayni m
 Iskeletin gosterdigi yapisal bir nokta: `mean` birlestirmede zayif bir sensor eklemek guclu bir tespitin
 skorunu dusurebilir. Tezde bu, birlestirme kuralinin karsilastirilmasi icin bir arastirma sorusudur.
 
+## Kalman / siralama tamponu deneyi (sentetik)
+
+    $env:PYTHONPATH = "src"
+    python experiments\tracking_eval.py
+
+Kamera + akustik akisi uzerinde uc yontemi karsilastirir: eski agirlikli ortalama, tamponsuz Kalman, Kalman + heap.
+Cikti: `experiments/results/tracking_eval.png` ve CSV'ler. **Sensor degerleri varsayimsaldir**; sonuc yontemlerin
+goreli davranisini gosterir, sistem performansi olarak alintilanmamalidir. Ozet bulgular (5 tohum):
+
+- Kalman, agirlikli ortalamaya gore aci hatasini belirgin dusuruyor (RMSE ~5.3-5.7 -> ~2.1-2.6 derece; siste ~9 -> ~3-4).
+- Tampon, **hassas sensor gec geldiginde** fayda sagliyor (kamera 120-200 ms, akustik 20-80 ms: 2.45 -> 2.15 derece).
+- Gec gelen sadece gurultulu sensorse tamponun kazanci yok, bekleme suresi zarar veriyor (2.09 -> 2.64).
+  Pencere, hassas sensorun azami gecikmesine gore secilmeli; gercek gecikmeler olculunce ayarlanacak.
+
+## Akustik drone siniflandirici (gercek veri)
+
+Kucuk bir CNN, 0.5 sn'lik log-mel spektrogramdan drone olasiligi uretir (`src/acoustic_engine/features.py`,
+`cnn_model.py`). Egitim verisi DADS (Hugging Face, MIT lisansi; 6 parca indirildi), bagimsiz test verisi
+Svanstrom veri setinin 90 ses kaydidir (CC0, egitimde hic kullanilmaz).
+
+    powershell -ExecutionPolicy Bypass -File ml\acoustic\run_acoustic.ps1
+
+Veriler repo disinda durur: `%USERPROFILE%\data\dads\*.parquet`, `%USERPROFILE%\data\svanstrom\`.
+Veri hazirlamada alinan onlemler: (1) DADS'ta drone klipleri ~0.5 sn, digerleri ~4 sn oldugundan tum ornekler
+0.5 sn pencereye cevrilir (ilk denemede 1 sn pencere + tekrarlama kullanildi; tekrarlamanin yarattigi yapay
+periyodiklik gercek kayitlara genellemeyi bozdugu icin birakildi); "yalnizca sure" ile alinabilen dogruluk
+raporlanir (kisayol testi). (2) Dogrulama kumesi her dosyada her etiketin son %15'lik bitisik blogudur.
+(3) Uzun kliplerden en fazla 8 pencere alinir. (4) Egitimde drone orneklerinin yarisina rastgele SNR'de
+(-5..20 dB) drone'suz bir ornek eklenir (arka plan karistirma). Sonuclar: `experiments/results/acoustic/`.
+
+### Akustik sonuclar (10 Kasim 2026)
+
+    powershell -ExecutionPolicy Bypass -File ml\acoustic\run_acoustic_v2.ps1
+
+Svanstrom sutunlari ayni 45 kayitlik test yarisinda olculdu (her siniftan 15; uyarlamada kullanilmadi). Esik 0.5.
+
+| Model | DADS dogrulama (dengeli dogr.) | Svanstrom klip AUC | Drone yakalama | Arka plan yanlis alarm | Helikopter yanlis alarm |
+|---|---|---|---|---|---|
+| Temel (CMN) | 0.996 | 0.800 | 0.13 | 0.00 | 0.00 |
+| Temel + 45 kayitla uyarlama | 0.992 | 0.996 | 0.60 | 0.00 | 0.00 |
+| PCEN + EQ artirma | 0.988 | 0.880 | 0.13 | 0.00 | 0.00 |
+| PCEN + EQ + 45 kayitla uyarlama | 0.971 | 1.000 | 0.80 | 0.00 | 0.00 |
+
+Yorum ve sinirlar:
+- Ayni kaynakta (DADS) neredeyse kusursuz olan model, farkli mikrofon/ortamda (Svanstrom) belirgin dusuyor: alan kaymasi.
+  Hedef ortamdan az sayida etiketli kayitla uyarlama bu farki buyuk olcude kapatiyor.
+- Test kumesi kucuk (45 kayit, 15 drone): 0.80 yakalama = 12/15; AUC 1.000 kesin bir ust sinir degil, belirsizlik genis.
+- Svanstrom ses kayitlarinin bir kismi ayni oturumlardan/videolardan geliyor olabilir; bitisik bolme bunu azaltir
+  ama tamamen dislamaz. Kesin genelleme icin bu sistemin kendi mikrofonlariyla alinmis kayitlar gerekli.
+- PCEN'in uyarlamasiz kazanci (0.80 -> 0.88 klip AUC) 45 kayitta; 90 kaydin tamaminda 0.707 -> 0.744. Kucuk ama ayni yonde.
+- Sistemde kullanilacak model: `models/acoustic_cnn_pcen_eq_adapted.pt` (repoda degil, `*.pt` git disi).
+
 ## Planli (henuz yok)
 
 - Drone iceren acik veri seti / kendi kayitlariyla kamera modelinin ince ayari
 - Cok mikrofonlu dizi ile TDOA'nin gercek donanimda testi
-- Iz eslestirme (veri iliskilendirme) ve zaman senkronizasyonu
+- Iz eslestirme (veri iliskilendirme); sensor saatlerinin senkronizasyonu (siralama tamponu ayni saati varsayar)
+- Sensor gecikmelerinin olculmesi ve tampon penceresinin buna gore ayari
+- Olcum gurultusunun (R) ortam kosuluna gore ogrenilmesi (sensor guvenilirlik modeli)
 - Radar kodunda periyodik HEARTBEAT satiri (C++ tarafi; `scripts/simulate_radar_log.py` ayni formati simule eder)
 - Radar simulasyonunda kontrollu baglanti kaybi senaryosu (su an "ILETISIM KESINTISI" mesaji hemen her zaman aktif)
 - Gercek RF/baglanti bozulmasi ile saha testi

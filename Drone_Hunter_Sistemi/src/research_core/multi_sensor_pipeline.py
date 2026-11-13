@@ -65,6 +65,7 @@ class MultiSensorPipeline:
         sensor_status: Optional[Dict[str, str]] = None,
         now: Optional[float] = None,
         max_age_s: Optional[Dict[str, float]] = None,
+        env_context: Optional[Dict[str, float]] = None,
     ) -> PipelineResult:
         # Bayat olaylar (zaman damgasi kaynak TTL'ini asan) tum zincirden cikarilir.
         fresh, stale_sources, ages = self.fusion.drop_stale(
@@ -92,6 +93,8 @@ class MultiSensorPipeline:
         fused_angle = fused.angle_deg
         if self.tracker is not None:
             t_now = time.time() if now is None else float(now)
+            if env_context is not None:
+                self.tracker.set_context(env_context)
             for event in (radar_event, vision_event, acoustic_event, thermal_event):
                 self.tracker.push(event)
             self.tracker.step(t_now)
@@ -139,6 +142,7 @@ class MultiSensorPipeline:
                 "weighted_mean_angle_deg": fused.angle_deg,
                 "track": track_meta,
                 **eta_meta,
+                "env_context": env_context,
             },
         )
 

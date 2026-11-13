@@ -17,7 +17,7 @@ Bu bir arastirma prototipidir; saha dogrulamasi yapilmamistir.
 | Akustik mesafe | Yaklasik/uydurma | Enerjiden formulle uretiliyor, fiziksel olcum degil. |
 | Akustik yon (TDOA) | **Algoritma var, orchestrator'a bagli, sentetik testte dogrulandi** | `src/acoustic_engine/tdoa.py` (GCC-PHAT). Config: `acoustic.angle_mode = "tdoa"` ile iki kanal kaydedilir. Iki mikrofonlu donanimda test edilmedi. |
 | Radar | **Simulasyon** | ROS2 turtlesim (`external/`). `Delta`, hedef yon dogrusu ile sabit bir hiperbol arasindaki kesisim diskriminantidir; konumlama degil geometrik testtir. Ayrintilar: `external/README.md`. |
-| Fuzyon | Calisiyor | **Yeni:** yon (aci) icin Kalman filtresi + zaman damgasina gore min-heap siralama tamponu (`src/tracking/`). Iz dogrulanana kadar eski agirlikli ortalama kullanilir. Olcum gurultuleri (R) varsayimsal. Veri iliskilendirme yok (aktif her sey tek hedef). |
+| Fuzyon | Calisiyor | **Yeni:** yon (aci) icin Kalman filtresi + zaman damgasina gore min-heap siralama tamponu (`src/tracking/`). Iz dogrulanana kadar eski agirlikli ortalama kullanilir. Olcum gurultuleri (R) varsayilan olarak sabit; istenirse ortama gore ogrenilen modelden gelir (yalnizca sentetik veriyle egitildi). Tehditler varis zamanina gore ikinci bir heap'te siralanir. Veri iliskilendirme yok (aktif her sey tek hedef). |
 | Zaman asimi / bayat veri | **Yeni, testli** | Kaynak basina azami olay yasi; asan olay fuzyondan cikar. |
 | Sensor sagligi | **Yeni, testli** | OK / STALE / FAULT / UNKNOWN. "Hedef yok" ile "sensor bozuk" ayrilir. |
 | RF bozulma modu | Kismen | Tetikleyici 1: radar metninde "ILETISIM KESINTISI" (`Delta>0` etiketi, simulasyonda neredeyse hep aktif, RF olcumu degil). Tetikleyici 2 (yeni): radar heartbeat zaman asimi. Gercek jammer testi yok. |
@@ -65,6 +65,14 @@ Bu bir arastirma prototipidir; saha dogrulamasi yapilmamistir.
      30 derecelik kaynak ~0.3 guvenle kabul edildi. Metadata: `angle_method`, `tdoa_status`, `tdoa_confidence`.
    - `"none"`: akustik yalnizca tespit verir, aci vermez.
    Varsayilan, demo davranisi bozulmasin diye `band_sector` birakildi.
+12. **Ortama gore ogrenilen sensor guvenilirligi** (`src/tracking/reliability.py`): Kalman'in olcum gurultusu (R)
+   artik sabit tablo yerine ortam ozelliklerinden (sis, gurultu ...) **kucuk bir sinir agiyla** tahmin edilebilir.
+   Her sensor icin 1 gizli katmanli ag `log(sigma^2)` uretir; etiketli kayitlardaki aci artiklariyla Gauss negatif
+   log-olabilirligi en kucuklenerek (geri yayilim + Adam, yalnizca numpy) egitilir. Aykirilar (yansima) R'yi
+   sisirmesin diye 3-sigma ayiklama ile iki ek gecis yapilir; aykiri olcumleri zaten Kalman kapisi eler.
+   Kullanim: `BearingTracker(reliability=SensorReliabilityModel.load(...))`, her dongude
+   `pipeline.process(..., env_context={"fog": .., "noise": ..})`. Model yoksa davranis aynen eskisi gibi.
+   Not: guven (confidence) olceklemesi ogrenilen std'ye de uygulanir (`std / sqrt(guven)`).
 
 ## Testler
 
@@ -74,6 +82,7 @@ Bu klasorden (`Drone_Hunter_Sistemi/`) PowerShell'de:
     python tests\test_degradation.py
     python tests\test_tdoa.py
     python tests\test_tracking.py
+    python tests\test_reliability.py
 
 
 TDOA testi idealize sentetik sinyal kullanir (yansima, ruzgar, mikrofon farki yok); gercek ortamdaki
@@ -105,6 +114,28 @@ goreli davranisini gosterir, sistem performansi olarak alintilanmamalidir. Ozet 
 - Tampon, **hassas sensor gec geldiginde** fayda sagliyor (kamera 120-200 ms, akustik 20-80 ms: 2.45 -> 2.15 derece).
 - Gec gelen sadece gurultulu sensorse tamponun kazanci yok, bekleme suresi zarar veriyor (2.09 -> 2.64).
   Pencere, hassas sensorun azami gecikmesine gore secilmeli; gercek gecikmeler olculunce ayarlanacak.
+
+## Ogrenilen sensor guvenilirligi deneyi (sentetik)
+
+    $env:PYTHONPATH = "src"
+    python experiments\reliability_eval.py
+
+Kamera hatasi sisle (1.5 + 12 f^2), akustik hata gurultuyle (3 + 12 n) buyuyor, akustikte %3 yansima var. Her sensor
+icin 4000 etiketli ornekle ag egitilir, sonra 60 sn'lik bir takipte (acik -> yogun sis -> ruzgar -> sis + gurultu)
+sabit R, ogrenilen R ve gercek std'yi bilen "kahin" R karsilastirilir. Cikti: `experiments/results/reliability_eval.png`,
+`reliability_eval_summary.csv`, `reliability_model_synthetic.json`. **Sensor modeli varsayimsaldir.** Sonuc (5 tohum, RMSE derece):
+
+| Yontem | Acik | Yogun sis | Ruzgar/gurultu | Sis + gurultu | Tum |
+|---|---|---|---|---|---|
+| Sabit R (kamera 2, akustik 8) | 0.81 | 5.34 | 1.09 | 3.48 | 3.29 |
+| Ogrenilen R | 0.83 | 1.65 | 1.02 | 2.43 | 1.62 |
+| Kahin R (ust sinir) | 0.82 | 1.64 | 1.01 | 2.38 | 1.60 |
+
+- Kazanc siste: sabit R kameraya hala 2 derece guveniyor, ogrenilen R siste kameranin ~11 derece oldugunu biliyor.
+- Ogrenilen R kahine cok yakin; yani bu sentetik kurulumda ag hatanin ortama bagimliligini neredeyse tam ogreniyor.
+- Ayiklama olmadan (ilk denemede) akustik std yansimalar yuzunden ~2.5 kat sisti, RMSE 1.74'te kaldi.
+- Gercek dunyada asil zorluk, ortam ozelliklerini (sis, gurultu) sahada olcmek ve gercek acinin bilindigi kayit
+  toplamaktir; bunlar yokken bu deney yalnizca yontemin dogru calistigini gosterir.
 
 ## Akustik drone siniflandirici (gercek veri)
 
@@ -150,7 +181,8 @@ Yorum ve sinirlar:
 - Cok mikrofonlu dizi ile TDOA'nin gercek donanimda testi
 - Iz eslestirme (veri iliskilendirme); sensor saatlerinin senkronizasyonu (siralama tamponu ayni saati varsayar)
 - Sensor gecikmelerinin olculmesi ve tampon penceresinin buna gore ayari
-- Olcum gurultusunun (R) ortam kosuluna gore ogrenilmesi (sensor guvenilirlik modeli)
+- Guvenilirlik modelinin gercek etiketli (sisli/acik, gurultulu/sessiz) kayitlarla egitilmesi ve ortam
+  ozelliklerinin (gorus mesafesi, ortam gurultusu) sahada olculup `env_context` olarak verilmesi
 - Radar kodunda periyodik HEARTBEAT satiri (C++ tarafi; `scripts/simulate_radar_log.py` ayni formati simule eder)
 - Radar simulasyonunda kontrollu baglanti kaybi senaryosu (su an "ILETISIM KESINTISI" mesaji hemen her zaman aktif)
 - Gercek RF/baglanti bozulmasi ile saha testi

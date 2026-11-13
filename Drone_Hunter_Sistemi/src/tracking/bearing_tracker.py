@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
-from tracking.bearing_kalman import BearingKalmanFilter, measurement_std
+from tracking.bearing_kalman import DEFAULT_MEAS_STD_DEG, BearingKalmanFilter, measurement_std
 from tracking.reorder_buffer import EventReorderBuffer
 
 
@@ -51,6 +51,7 @@ class BearingTracker:
         min_hits: int = 3,
         max_coast_s: float = 2.0,
         max_consecutive_rejects: int = 5,
+        reliability=None,
     ) -> None:
         self.buffer = EventReorderBuffer(window_s=window_s)
         self.meas_std_deg = meas_std_deg
@@ -59,6 +60,10 @@ class BearingTracker:
         self.min_hits = min_hits
         self.max_coast_s = max_coast_s
         self.max_consecutive_rejects = max_consecutive_rejects
+        # Opsiyonel: ortama gore R ogrenen model (tracking/reliability.py). Baglam
+        # (sis, gurultu ...) set_context ile verilir; yoksa sabit tablo kullanilir.
+        self.reliability = reliability
+        self.context: Optional[Dict[str, float]] = None
 
         self.kf: Optional[BearingKalmanFilter] = None
         self.hits = 0
@@ -68,6 +73,10 @@ class BearingTracker:
         self._consecutive_rejects = 0
 
     # -- giris ------------------------------------------------------------
+    def set_context(self, context: Optional[Dict[str, float]]) -> None:
+        """Ortam ozellikleri. Olay islenirken GUNCEL baglam kullanilir (yavas degistigi varsayilir)."""
+        self.context = dict(context) if context else None
+
     def push(self, event) -> bool:
         """TargetEvent (ya da ayni alanlara sahip nesne) ekler."""
         if event is None or not getattr(event, "target_detected", False):
@@ -116,7 +125,11 @@ class BearingTracker:
                 self.reset()
 
     def _apply(self, ts: float, event) -> None:
-        std = measurement_std(event.source, event.confidence, self.meas_std_deg)
+        table = self.meas_std_deg
+        if self.reliability is not None and self.context is not None:
+            learned = self.reliability.std_table(self.context)
+            table = {**(self.meas_std_deg or DEFAULT_MEAS_STD_DEG), **learned}
+        std = measurement_std(event.source, event.confidence, table)
         if self.kf is None:
             self.kf = BearingKalmanFilter(
                 angle_deg=event.angle_deg, timestamp=ts, angle_std_deg=std,

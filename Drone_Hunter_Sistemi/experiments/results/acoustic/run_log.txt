@@ -1,0 +1,152 @@
+﻿Basladi: 11/10/2026 12:41:12
+tasindi: train-00002-of-00039.parquet
+
+===== Kutuphane kurulumu =====
+
+===== Veri kontrolu =====
+
+== train-00002-of-00039.parquet  satir=4624
+   sema: audio: struct<bytes: binary, path: string>
+  child 0, bytes: binary
+  child 1, path: string
+label: int64
+-- schema metadata --
+huggingface: '{"info": {"features": {"audio": {"_type": "Audio"}, "label"' + 49
+   etiket sayilari: {0: 4624}
+   ornek dosya adlari: ['no-drone-3265.wav', 'no-drone-3266.wav', 'no-drone-3267.wav']
+   etiket 0: ilk 400 klip sure ort 3.49 sn, min 0.06, max 4.00
+
+== train-00003-of-00039.parquet  satir=4624
+   sema: audio: struct<bytes: binary, path: string>
+  child 0, bytes: binary
+  child 1, path: string
+label: int64
+-- schema metadata --
+huggingface: '{"info": {"features": {"audio": {"_type": "Audio"}, "label"' + 49
+   etiket sayilari: {0: 2857, 1: 1767}
+   ornek dosya adlari: ['no-drone-7427.wav', 'no-drone-7428.wav', 'no-drone-7429.wav']
+   etiket 0: ilk 400 klip sure ort 3.85 sn, min 0.21, max 4.00
+
+== train-00004-of-00039.parquet  satir=4624
+   sema: audio: struct<bytes: binary, path: string>
+  child 0, bytes: binary
+  child 1, path: string
+label: int64
+-- schema metadata --
+huggingface: '{"info": {"features": {"audio": {"_type": "Audio"}, "label"' + 49
+   etiket sayilari: {1: 4624}
+   ornek dosya adlari: ['drone-101588.wav', 'drone-101589.wav', 'drone-10159.wav']
+   etiket 1: ilk 400 klip sure ort 0.50 sn, min 0.50, max 1.02
+
+== train-00012-of-00039.parquet  satir=4624
+   sema: audio: struct<bytes: binary, path: string>
+  child 0, bytes: binary
+  child 1, path: string
+label: int64
+-- schema metadata --
+huggingface: '{"info": {"features": {"audio": {"_type": "Audio"}, "label"' + 49
+   etiket sayilari: {1: 4624}
+   ornek dosya adlari: ['drone-134881.wav', 'drone-134882.wav', 'drone-134883.wav']
+   etiket 1: ilk 400 klip sure ort 0.83 sn, min 0.50, max 64.50
+
+== train-00020-of-00039.parquet  satir=4624
+   sema: audio: struct<bytes: binary, path: string>
+  child 0, bytes: binary
+  child 1, path: string
+label: int64
+-- schema metadata --
+huggingface: '{"info": {"features": {"audio": {"_type": "Audio"}, "label"' + 49
+   etiket sayilari: {1: 4624}
+   ornek dosya adlari: ['drone-20941.wav', 'drone-20942.wav', 'drone-20943.wav']
+   etiket 1: ilk 400 klip sure ort 0.51 sn, min 0.50, max 1.02
+
+== train-00028-of-00039.parquet  satir=4623
+   sema: audio: struct<bytes: binary, path: string>
+  child 0, bytes: binary
+  child 1, path: string
+label: int64
+-- schema metadata --
+huggingface: '{"info": {"features": {"audio": {"_type": "Audio"}, "label"' + 49
+   etiket sayilari: {1: 4623}
+   ornek dosya adlari: ['drone-5423.wav', 'drone-54230.wav', 'drone-54231.wav']
+   etiket 1: ilk 400 klip sure ort 0.50 sn, min 0.50, max 1.02
+
+== train-00036-of-00039.parquet  satir=4623
+   sema: audio: struct<bytes: binary, path: string>
+  child 0, bytes: binary
+  child 1, path: string
+label: int64
+-- schema metadata --
+huggingface: '{"info": {"features": {"audio": {"_type": "Audio"}, "label"' + 49
+   etiket sayilari: {1: 4623}
+   ornek dosya adlari: ['drone-87516.wav', 'drone-87517.wav', 'drone-87518.wav']
+   etiket 1: ilk 400 klip sure ort 0.50 sn, min 0.50, max 1.02
+
+===== Veri hazirlama =====
+Svanstrom test kumesi hazirlaniyor...
+   {'clips': 90, 'windows': 1800}
+DADS hazirlaniyor (birkac dakika surebilir)...
+  drone klip sureleri: n=24885, medyan 0.50 sn, pencereden kisa orani %0
+  train-00002-of-00039.parquet: 4624 klip, 57 sn
+  train-00003-of-00039.parquet: 4624 klip, 45 sn
+  train-00004-of-00039.parquet: 4624 klip, 10 sn
+  train-00012-of-00039.parquet: 4624 klip, 11 sn
+  train-00020-of-00039.parquet: 4624 klip, 10 sn
+  train-00028-of-00039.parquet: 4623 klip, 10 sn
+  train-00036-of-00039.parquet: 4623 klip, 10 sn
+{
+  "skipped_undecodable": 0,
+  "drone_clip_median_s": 0.5,
+  "drone_clip_share_under_1s": 0.0,
+  "train": {
+    "windows": 67781,
+    "drone": 21548,
+    "no_drone": 46233,
+    "looped_share_drone": 0.0,
+    "looped_share_no_drone": 0.0017087361841109164
+  },
+  "val": {
+    "windows": 12404,
+    "drone": 3801,
+    "no_drone": 8603,
+    "looped_share_drone": 0.0,
+    "looped_share_no_drone": 0.0004649540857840288
+  },
+  "svanstrom": {
+    "clips": 90,
+    "windows": 1800
+  }
+}
+
+===== Egitim =====
+egitim 67781 pencere (drone 21548), dogrulama 12404 (drone 3801), Svanstrom 1800
+Kisayol testi (yalnizca sure): dogrulama dengeli dogruluk 0.500  (0.5 = bilgi yok)
+cihaz: cuda NVIDIA GeForce RTX 4050 Laptop GPU
+epoch  1  kayip 0.2185  dogrulama: dengeli dogr 0.992 F1 0.991 AUC 0.999  (14 sn)
+epoch  2  kayip 0.0576  dogrulama: dengeli dogr 0.989 F1 0.988 AUC 0.999  (16 sn)
+epoch  3  kayip 0.0422  dogrulama: dengeli dogr 0.992 F1 0.991 AUC 0.999  (16 sn)
+epoch  4  kayip 0.0356  dogrulama: dengeli dogr 0.992 F1 0.992 AUC 1.000  (15 sn)
+epoch  5  kayip 0.0294  dogrulama: dengeli dogr 0.991 F1 0.988 AUC 0.998  (16 sn)
+epoch  6  kayip 0.0294  dogrulama: dengeli dogr 0.990 F1 0.990 AUC 0.999  (16 sn)
+epoch  7  kayip 0.0255  dogrulama: dengeli dogr 0.995 F1 0.991 AUC 1.000  (16 sn)
+epoch  8  kayip 0.0216  dogrulama: dengeli dogr 0.992 F1 0.992 AUC 0.999  (16 sn)
+epoch  9  kayip 0.0179  dogrulama: dengeli dogr 0.994 F1 0.992 AUC 1.000  (16 sn)
+epoch 10  kayip 0.0189  dogrulama: dengeli dogr 0.990 F1 0.980 AUC 1.000  (16 sn)
+epoch 11  kayip 0.0160  dogrulama: dengeli dogr 0.994 F1 0.994 AUC 1.000  (16 sn)
+epoch 12  kayip 0.0157  dogrulama: dengeli dogr 0.993 F1 0.986 AUC 1.000  (16 sn)
+epoch 13  kayip 0.0151  dogrulama: dengeli dogr 0.996 F1 0.994 AUC 1.000  (13 sn)
+epoch 14  kayip 0.0132  dogrulama: dengeli dogr 0.995 F1 0.994 AUC 1.000  (13 sn)
+epoch 15  kayip 0.0111  dogrulama: dengeli dogr 0.994 F1 0.994 AUC 1.000  (13 sn)
+epoch 16  kayip 0.0094  dogrulama: dengeli dogr 0.996 F1 0.995 AUC 1.000  (13 sn)
+epoch 17  kayip 0.0081  dogrulama: dengeli dogr 0.995 F1 0.992 AUC 1.000  (15 sn)
+epoch 18  kayip 0.0079  dogrulama: dengeli dogr 0.996 F1 0.994 AUC 1.000  (16 sn)
+epoch 19  kayip 0.0075  dogrulama: dengeli dogr 0.996 F1 0.994 AUC 1.000  (16 sn)
+epoch 20  kayip 0.0062  dogrulama: dengeli dogr 0.996 F1 0.994 AUC 1.000  (15 sn)
+
+=== SONUC ===
+DADS dogrulama: dengeli dogr 0.996  F1 0.994  AUC 1.000
+Svanstrom (egitimde gorulmedi): pencere AUC 0.690
+  klip duzeyi: drone yakalama 0.17, arka plan yanlis alarm 0.00, helikopter yanlis alarm 0.00
+Model: C:\Users\ahsenur\Documents\Drone_Hunter_repo\Drone_Hunter_Sistemi\models\acoustic_cnn.pt
+Sonuclar: C:\Users\ahsenur\Documents\Drone_Hunter_repo\Drone_Hunter_Sistemi\experiments\results\acoustic\acoustic_results.json
+Bitti: 11/10/2026 12:50:21

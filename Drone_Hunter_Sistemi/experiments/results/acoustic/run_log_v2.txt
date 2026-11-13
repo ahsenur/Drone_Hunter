@@ -1,0 +1,102 @@
+﻿Basladi: 11/10/2026 12:55:55
+
+===== Temel model (CMN) =====
+[base] frontend=cmn eq_aug=False
+egitim 67781 pencere (drone 21548), dogrulama 12404 (drone 3801), Svanstrom 1800
+Kisayol testi (yalnizca sure): dogrulama dengeli dogruluk 0.500  (0.5 = bilgi yok)
+cihaz: cuda NVIDIA GeForce RTX 4050 Laptop GPU
+epoch  1  kayip 0.2185  dogrulama: dengeli dogr 0.992 F1 0.991 AUC 0.999  (14 sn)
+epoch  2  kayip 0.0576  dogrulama: dengeli dogr 0.989 F1 0.988 AUC 0.999  (13 sn)
+epoch  3  kayip 0.0422  dogrulama: dengeli dogr 0.992 F1 0.991 AUC 0.999  (13 sn)
+epoch  4  kayip 0.0356  dogrulama: dengeli dogr 0.992 F1 0.992 AUC 1.000  (13 sn)
+epoch  5  kayip 0.0294  dogrulama: dengeli dogr 0.991 F1 0.988 AUC 0.998  (13 sn)
+epoch  6  kayip 0.0294  dogrulama: dengeli dogr 0.990 F1 0.990 AUC 0.999  (13 sn)
+epoch  7  kayip 0.0255  dogrulama: dengeli dogr 0.995 F1 0.991 AUC 1.000  (13 sn)
+epoch  8  kayip 0.0216  dogrulama: dengeli dogr 0.992 F1 0.992 AUC 0.999  (13 sn)
+epoch  9  kayip 0.0179  dogrulama: dengeli dogr 0.994 F1 0.992 AUC 1.000  (13 sn)
+epoch 10  kayip 0.0189  dogrulama: dengeli dogr 0.990 F1 0.980 AUC 1.000  (13 sn)
+epoch 11  kayip 0.0160  dogrulama: dengeli dogr 0.994 F1 0.994 AUC 1.000  (13 sn)
+epoch 12  kayip 0.0157  dogrulama: dengeli dogr 0.993 F1 0.986 AUC 1.000  (13 sn)
+epoch 13  kayip 0.0151  dogrulama: dengeli dogr 0.996 F1 0.994 AUC 1.000  (13 sn)
+epoch 14  kayip 0.0132  dogrulama: dengeli dogr 0.995 F1 0.994 AUC 1.000  (13 sn)
+epoch 15  kayip 0.0111  dogrulama: dengeli dogr 0.994 F1 0.994 AUC 1.000  (13 sn)
+epoch 16  kayip 0.0094  dogrulama: dengeli dogr 0.996 F1 0.995 AUC 1.000  (13 sn)
+epoch 17  kayip 0.0081  dogrulama: dengeli dogr 0.995 F1 0.992 AUC 1.000  (13 sn)
+epoch 18  kayip 0.0079  dogrulama: dengeli dogr 0.996 F1 0.994 AUC 1.000  (13 sn)
+epoch 19  kayip 0.0075  dogrulama: dengeli dogr 0.996 F1 0.994 AUC 1.000  (13 sn)
+epoch 20  kayip 0.0062  dogrulama: dengeli dogr 0.996 F1 0.994 AUC 1.000  (14 sn)
+
+=== SONUC [base] ===
+DADS dogrulama: dengeli dogr 0.996  F1 0.994  AUC 1.000
+Svanstrom 90 kayit: pencere AUC 0.690, klip AUC 0.707, drone yakalama 0.17, arka plan yanlis alarm 0.00, helikopter yanlis alarm 0.00
+Svanstrom test yarisi (45): pencere AUC 0.749, klip AUC 0.800, drone yakalama 0.13, arka plan yanlis alarm 0.00, helikopter yanlis alarm 0.00
+Model: C:\Users\ahsenur\Documents\Drone_Hunter_repo\Drone_Hunter_Sistemi\models\acoustic_cnn_base.pt
+
+===== PCEN + EQ artirma =====
+[pcen_eq] frontend=pcen eq_aug=True
+egitim 67781 pencere (drone 21548), dogrulama 12404 (drone 3801), Svanstrom 1800
+Kisayol testi (yalnizca sure): dogrulama dengeli dogruluk 0.500  (0.5 = bilgi yok)
+cihaz: cuda NVIDIA GeForce RTX 4050 Laptop GPU
+epoch  1  kayip 0.2763  dogrulama: dengeli dogr 0.967 F1 0.945 AUC 0.991  (21 sn)
+epoch  2  kayip 0.1012  dogrulama: dengeli dogr 0.952 F1 0.910 AUC 0.993  (19 sn)
+epoch  3  kayip 0.0756  dogrulama: dengeli dogr 0.973 F1 0.957 AUC 0.995  (19 sn)
+epoch  4  kayip 0.0598  dogrulama: dengeli dogr 0.969 F1 0.943 AUC 0.997  (18 sn)
+epoch  5  kayip 0.0514  dogrulama: dengeli dogr 0.980 F1 0.967 AUC 0.998  (16 sn)
+epoch  6  kayip 0.0458  dogrulama: dengeli dogr 0.986 F1 0.981 AUC 0.999  (16 sn)
+epoch  7  kayip 0.0421  dogrulama: dengeli dogr 0.978 F1 0.959 AUC 0.999  (16 sn)
+epoch  8  kayip 0.0359  dogrulama: dengeli dogr 0.985 F1 0.980 AUC 0.999  (15 sn)
+epoch  9  kayip 0.0331  dogrulama: dengeli dogr 0.949 F1 0.897 AUC 0.999  (16 sn)
+epoch 10  kayip 0.0311  dogrulama: dengeli dogr 0.985 F1 0.971 AUC 0.999  (15 sn)
+epoch 11  kayip 0.0279  dogrulama: dengeli dogr 0.978 F1 0.958 AUC 0.999  (15 sn)
+epoch 12  kayip 0.0238  dogrulama: dengeli dogr 0.985 F1 0.970 AUC 1.000  (16 sn)
+epoch 13  kayip 0.0233  dogrulama: dengeli dogr 0.985 F1 0.971 AUC 0.999  (16 sn)
+epoch 14  kayip 0.0197  dogrulama: dengeli dogr 0.985 F1 0.971 AUC 0.999  (16 sn)
+epoch 15  kayip 0.0189  dogrulama: dengeli dogr 0.979 F1 0.955 AUC 0.999  (16 sn)
+epoch 16  kayip 0.0181  dogrulama: dengeli dogr 0.983 F1 0.968 AUC 0.999  (16 sn)
+epoch 17  kayip 0.0152  dogrulama: dengeli dogr 0.986 F1 0.971 AUC 0.999  (15 sn)
+epoch 18  kayip 0.0158  dogrulama: dengeli dogr 0.987 F1 0.974 AUC 0.999  (15 sn)
+epoch 19  kayip 0.0150  dogrulama: dengeli dogr 0.988 F1 0.975 AUC 0.999  (16 sn)
+epoch 20  kayip 0.0134  dogrulama: dengeli dogr 0.987 F1 0.973 AUC 0.999  (18 sn)
+
+=== SONUC [pcen_eq] ===
+DADS dogrulama: dengeli dogr 0.988  F1 0.975  AUC 0.999
+Svanstrom 90 kayit: pencere AUC 0.707, klip AUC 0.744, drone yakalama 0.17, arka plan yanlis alarm 0.00, helikopter yanlis alarm 0.03
+Svanstrom test yarisi (45): pencere AUC 0.823, klip AUC 0.880, drone yakalama 0.13, arka plan yanlis alarm 0.00, helikopter yanlis alarm 0.00
+Model: C:\Users\ahsenur\Documents\Drone_Hunter_repo\Drone_Hunter_Sistemi\models\acoustic_cnn_pcen_eq.pt
+
+===== Uyarlama: temel =====
+[base] uyarlama: 45 kayit / 900 pencere, test: 45 kayit (uyarlamada kullanilmaz)
+  uyarlama epoch 1: kayip 0.2149
+  uyarlama epoch 2: kayip 0.0853
+  uyarlama epoch 3: kayip 0.0674
+  uyarlama epoch 4: kayip 0.0489
+  uyarlama epoch 5: kayip 0.0447
+  uyarlama epoch 6: kayip 0.0411
+  uyarlama epoch 7: kayip 0.0412
+  uyarlama epoch 8: kayip 0.0331
+Svanstrom test yarisi, uyarlama once: klip AUC 0.800, drone yakalama 0.13, arka plan yanlis alarm 0.00, helikopter yanlis alarm 0.00
+Svanstrom test yarisi, uyarlama sonra: klip AUC 0.996, drone yakalama 0.60, arka plan yanlis alarm 0.00, helikopter yanlis alarm 0.00
+DADS dogrulama (uyarlama sonrasi, unutma kontrolu): dengeli dogr 0.992
+
+===== Uyarlama: PCEN + EQ =====
+[pcen_eq] uyarlama: 45 kayit / 900 pencere, test: 45 kayit (uyarlamada kullanilmaz)
+  uyarlama epoch 1: kayip 0.3468
+  uyarlama epoch 2: kayip 0.1681
+  uyarlama epoch 3: kayip 0.1429
+  uyarlama epoch 4: kayip 0.1108
+  uyarlama epoch 5: kayip 0.1038
+  uyarlama epoch 6: kayip 0.1037
+  uyarlama epoch 7: kayip 0.0953
+  uyarlama epoch 8: kayip 0.0907
+Svanstrom test yarisi, uyarlama once: klip AUC 0.880, drone yakalama 0.13, arka plan yanlis alarm 0.00, helikopter yanlis alarm 0.00
+Svanstrom test yarisi, uyarlama sonra: klip AUC 1.000, drone yakalama 0.80, arka plan yanlis alarm 0.00, helikopter yanlis alarm 0.00
+DADS dogrulama (uyarlama sonrasi, unutma kontrolu): dengeli dogr 0.971
+
+===== Karsilastirma tablosu =====
+| Model | DADS dogrulama (dengeli dogr.) | Svanstrom klip AUC | Drone yakalama | Arka plan yanlis alarm | Helikopter yanlis alarm |
+|---|---|---|---|---|---|
+| Temel (CMN) | 0.996 | 0.800 | 0.13 | 0.00 | 0.00 |
+| Temel (CMN) + 45 kayitla uyarlama | 0.992 | 0.996 | 0.60 | 0.00 | 0.00 |
+| PCEN + EQ artirma | 0.988 | 0.880 | 0.13 | 0.00 | 0.00 |
+| PCEN + EQ artirma + 45 kayitla uyarlama | 0.971 | 1.000 | 0.80 | 0.00 | 0.00 |
+Bitti: 11/10/2026 13:07:37

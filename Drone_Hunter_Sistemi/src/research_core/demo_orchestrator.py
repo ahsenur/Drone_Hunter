@@ -26,6 +26,7 @@ from research_core.sensor_health import SensorHealthMonitor
 from thermal_engine import ThermalSignatureAnalyzer
 from acoustic_engine.analyzer import AkustikMotor
 from acoustic_engine.bearing_source import acoustic_angle
+from acoustic_engine.cnn_detector import AcousticDroneDetector, decide_acoustic_detection
 
 
 class DemoOrchestrator:
@@ -110,7 +111,16 @@ class DemoOrchestrator:
         self.acoustic_tdoa_min_conf = float(acoustic_cfg.get("tdoa_min_confidence", 0.2))
         self.acoustic_mic_a_left = bool(acoustic_cfg.get("mic_a_left", True))
         channels = 2 if self.acoustic_angle_mode == "tdoa" else 1
-        self.acoustic = AkustikMotor(channels=channels) if self.acoustic_enabled else None
+        # Akustik tespit karari: "bands" (eski kural) | "cnn" (egitilmis model, models/*.pt)
+        self.acoustic_classifier = str(acoustic_cfg.get("classifier", "bands"))
+        detector = None
+        if self.acoustic_enabled and self.acoustic_classifier == "cnn":
+            detector = AcousticDroneDetector(
+                self._resolve(acoustic_cfg.get("model_path", "models/acoustic_cnn_pcen_eq_adapted.pt")),
+                threshold=float(acoustic_cfg.get("cnn_threshold", 0.5)),
+                smooth_windows=int(acoustic_cfg.get("cnn_smooth_windows", 3)),
+            )
+        self.acoustic = AkustikMotor(channels=channels, detector=detector) if self.acoustic_enabled else None
         self.acoustic_poll_interval = float(self.config.get("acoustic", {}).get("poll_interval", 0.8))
         self.acoustic_track_ttl = float(self.config.get("acoustic", {}).get("track_ttl_s", 1.2))
         self._last_acoustic_event: Optional[TargetEvent] = None
@@ -149,11 +159,24 @@ class DemoOrchestrator:
             title=self.hologram_window_name,
         )
         if self.thermal_enabled:
-            self.thermal_cap = cv2.VideoCapture(int(self.thermal_cfg.get("camera_index", 1)), cv2.CAP_DSHOW)
-            self.thermal_analyzer = ThermalSignatureAnalyzer(
-                hotspot_threshold=int(self.thermal_cfg.get("hotspot_threshold", 220)),
-                min_area=int(self.thermal_cfg.get("min_area", 80)),
-            )
+            # Kaynak: kamera indeksi ya da video dosyasi (kamera yokken Anti-UAV IR videosuyla deneme icin).
+            source = self.thermal_cfg.get("video_path") or self.thermal_cfg.get("camera_index", 1)
+            if isinstance(source, str) and not source.isdigit():
+                self.thermal_cap = cv2.VideoCapture(self._resolve(source))
+            else:
+                self.thermal_cap = cv2.VideoCapture(int(source), cv2.CAP_DSHOW)
+            # Tespit: "hotspot" (eski esik kurali) | "yolo" (Anti-UAV IR ile egitilmis model)
+            if str(self.thermal_cfg.get("detector", "hotspot")) == "yolo":
+                from thermal_engine.yolo_analyzer import ThermalYoloAnalyzer
+                self.thermal_analyzer = ThermalYoloAnalyzer(
+                    self._resolve(self.thermal_cfg.get("model_path", "models/thermal_drone.pt")),
+                    confidence=float(self.thermal_cfg.get("confidence", 0.35)),
+                )
+            else:
+                self.thermal_analyzer = ThermalSignatureAnalyzer(
+                    hotspot_threshold=int(self.thermal_cfg.get("hotspot_threshold", 220)),
+                    min_area=int(self.thermal_cfg.get("min_area", 80)),
+                )
 
     def _resolve(self, value):
         """Goreli yollari proje kokune gore cozer. Model adi (yolov8n.pt) dosya yoksa oldugu gibi kalir."""
@@ -445,12 +468,11 @@ class DemoOrchestrator:
                         self.health.fault("acoustic", self.acoustic.last_error)
                     else:
                         self.health.heartbeat("acoustic")
-                    if threats:
-                        strongest = max(threats, key=lambda item: float(item.get("enerji", 0.0)))
-                        strongest_band_label = str(strongest.get("band_label", "ACOUSTIC_TARGET"))
+                    decision = decide_acoustic_detection(threats, self.acoustic.last_cnn if self.acoustic.detector else None)
+                    if decision is not None:
                         angle, angle_meta = acoustic_angle(
                             self.acoustic_angle_mode,
-                            strongest_band_label,
+                            decision["band_label"],
                             stereo=self.acoustic.last_stereo,
                             fs=self.acoustic.sr,
                             mic_distance_m=self.acoustic_mic_distance_m,
@@ -460,17 +482,12 @@ class DemoOrchestrator:
                         self._last_acoustic_event = build_target_event(
                             source="acoustic",
                             target_detected=True,
-                            target_id=str(strongest.get("id", "acoustic_target")),
+                            target_id=decision["target_id"],
                             angle_deg=angle,
-                            distance_m=float(strongest.get("metre", 0.0)),
-                            confidence=min(1.0, float(strongest.get("enerji", 0.0)) * 20.0),
-                            threat_level="medium" if strongest.get("tip") == "SINYAL" else "high",
-                            metadata={
-                                "signature_type": strongest.get("tip", "unknown"),
-                                "band_label": strongest_band_label,
-                                "dominant_freq": strongest.get("dominant_freq"),
-                                **angle_meta,
-                            },
+                            distance_m=decision["distance_m"],
+                            confidence=decision["confidence"],
+                            threat_level=decision["threat_level"],
+                            metadata={"band_label": decision["band_label"], **decision["meta"], **angle_meta},
                         )
                         self._last_acoustic_events = [self._last_acoustic_event]
                     else:

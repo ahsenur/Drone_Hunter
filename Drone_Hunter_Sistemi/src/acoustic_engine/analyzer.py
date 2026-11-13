@@ -6,8 +6,13 @@ import sounddevice as sd
 
 
 class AkustikMotor:
-    def __init__(self, channels: int = 1):
-        self.sr = 22050
+    def __init__(self, channels: int = 1, detector=None):
+        # detector: egitilmis CNN (acoustic_engine.cnn_detector.AcousticDroneDetector).
+        # Model 16 kHz ile egitildigi icin CNN modunda kayit da 16 kHz yapilir
+        # (bant analizi 7 kHz'e kadar oldugundan etkilenmez).
+        self.detector = detector
+        self.last_cnn = None
+        self.sr = 16000 if detector is not None else 22050
         # channels=2 ise iki mikrofon birlikte kaydedilir; analiz kanal ortalamasiyla yapilir,
         # ham kanallar TDOA yon kestirimi icin `last_stereo`da saklanir.
         self.channels = max(1, int(channels))
@@ -34,6 +39,10 @@ class AkustikMotor:
             else:
                 self.last_stereo = None
                 audio_data = kayit.flatten()
+            audio_data = audio_data.astype(np.float32)
+            if self.detector is not None:
+                # CNN, egitimdeki gibi tepe-normalize EDILMEMIS sinyali alir.
+                self.last_cnn = self.detector.update(audio_data, self.sr)
             if np.max(np.abs(audio_data)) > 0:
                 audio_data = audio_data / np.max(np.abs(audio_data))
 

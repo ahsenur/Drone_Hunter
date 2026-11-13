@@ -12,9 +12,9 @@ Bu bir arastirma prototipidir; saha dogrulamasi yapilmamistir.
 
 | Bilesen | Durum | Not |
 |---|---|---|
-| Kamera tespiti | Calisiyor, **drone icin degil** | Hazir COCO YOLOv8n; COCO'da drone sinifi yok. Drone verisiyle ince ayar planli. |
-| Akustik siniflandirma | Calisiyor (kaba) | Tek mikrofon, 4 frekans bandi enerjisi. Dogrulanmadi. |
-| Akustik mesafe | Yaklasik/uydurma | Enerjiden formulle uretiliyor, fiziksel olcum degil. |
+| Kamera tespiti | Varsayilan model **drone icin degil**; drone modeli icin egitim hatti hazir, **henuz egitilmedi** | Varsayilan: hazir COCO YOLOv8n (drone sinifi yok). `ml/vision/run_vision.ps1` acik drone verisiyle (MIT) ince ayar yapar; sonra `vision.model_path = models/vision_drone.pt`. |
+| Akustik siniflandirma | Gercek veriyle egitilmis CNN **sisteme bagli** (config ile secilir) | `acoustic.classifier = "cnn"`: tespit karari egitilmis modelden (DADS + Svanstrom, asagida). Varsayilan hala eski kural (`"bands"`, 4 frekans bandi enerjisi, dogrulanmadi). CNN canli mikrofonla sahada denenmedi. |
+| Akustik mesafe | Yaklasik/uydurma | Enerjiden formulle uretiliyor, fiziksel olcum degil. CNN modunda akustik olay mesafe tasimaz. |
 | Akustik yon (TDOA) | **Algoritma var, orchestrator'a bagli, sentetik testte dogrulandi** | `src/acoustic_engine/tdoa.py` (GCC-PHAT). Config: `acoustic.angle_mode = "tdoa"` ile iki kanal kaydedilir. Iki mikrofonlu donanimda test edilmedi. |
 | Radar | **Simulasyon** | ROS2 turtlesim (`external/`). `Delta`, hedef yon dogrusu ile sabit bir hiperbol arasindaki kesisim diskriminantidir; konumlama degil geometrik testtir. Ayrintilar: `external/README.md`. |
 | Fuzyon | Calisiyor | **Yeni:** yon (aci) icin Kalman filtresi + zaman damgasina gore min-heap siralama tamponu (`src/tracking/`). Iz dogrulanana kadar eski agirlikli ortalama kullanilir. Olcum gurultuleri (R) varsayilan olarak sabit; istenirse ortama gore ogrenilen modelden gelir (yalnizca sentetik veriyle egitildi). Tehditler varis zamanina gore ikinci bir heap'te siralanir. Veri iliskilendirme yok (aktif her sey tek hedef). |
@@ -22,7 +22,7 @@ Bu bir arastirma prototipidir; saha dogrulamasi yapilmamistir.
 | Sensor sagligi | **Yeni, testli** | OK / STALE / FAULT / UNKNOWN. "Hedef yok" ile "sensor bozuk" ayrilir. |
 | RF bozulma modu | Kismen | Tetikleyici 1: radar metninde "ILETISIM KESINTISI" (`Delta>0` etiketi, simulasyonda neredeyse hep aktif, RF olcumu degil). Tetikleyici 2 (yeni): radar heartbeat zaman asimi. Gercek jammer testi yok. |
 | Tehdit skoru, dost/dusman | Calisiyor | Elle ayarlanmis agirliklarla kural tabanli, aciklanabilir. |
-| Termal | Kod var, kapali | Donanim yok. |
+| Termal | Kapali; drone modeli icin egitim hatti hazir, **henuz egitilmedi** | Donanim yok. Eski kural: esigi asan en buyuk sicak bolge (drone'a ozgu degil). Yeni: `thermal.detector = "yolo"` ile Anti-UAV kizilotesi videolarinda egitilecek model; `thermal.video_path` ile kamera olmadan IR videosu uzerinde calisir. |
 | STM32 | Kopru kodu var, kapali | Kart yazilimi bu repoda yer almiyor. |
 
 ## Tez dogrultusunda yapilan degisiklikler
@@ -73,6 +73,12 @@ Bu bir arastirma prototipidir; saha dogrulamasi yapilmamistir.
    Kullanim: `BearingTracker(reliability=SensorReliabilityModel.load(...))`, her dongude
    `pipeline.process(..., env_context={"fog": .., "noise": ..})`. Model yoksa davranis aynen eskisi gibi.
    Not: guven (confidence) olceklemesi ogrenilen std'ye de uygulanir (`std / sqrt(guven)`).
+13. **Egitilmis akustik CNN sisteme baglandi** (`acoustic_engine/cnn_detector.py`). `acoustic.classifier = "cnn"` iken
+   kayit 16 kHz'e gecer, her 0.5 sn pencere modelden gecer, son 3 pencerenin ortalamasi esikle (0.5) karsilastirilir
+   (egitimdeki klip duzeyi kararla ayni mantik). Bantlarda enerji olsa bile (araba, konusma) CNN drone demiyorsa olay
+   uretilmez. Model dosyasi: `models/acoustic_cnn_pcen_eq_adapted.pt` (git disi). Tek basina deneme:
+   `python scripts\acoustic_cnn_check.py --wav <dosya>` ya da `--mic --seconds 10`.
+14. **Kamera ve termal drone modelleri icin egitim hatti** (`ml/vision`, `ml/thermal`, `ml/detection`): asagida.
 
 ## Testler
 
@@ -83,6 +89,8 @@ Bu klasorden (`Drone_Hunter_Sistemi/`) PowerShell'de:
     python tests\test_tdoa.py
     python tests\test_tracking.py
     python tests\test_reliability.py
+    python tests\test_acoustic_cnn.py
+    python tests\test_detection_data.py
 
 
 TDOA testi idealize sentetik sinyal kullanir (yansima, ruzgar, mikrofon farki yok); gercek ortamdaki
@@ -137,6 +145,32 @@ sabit R, ogrenilen R ve gercek std'yi bilen "kahin" R karsilastirilir. Cikti: `e
 - Gercek dunyada asil zorluk, ortam ozelliklerini (sis, gurultu) sahada olcmek ve gercek acinin bilindigi kayit
   toplamaktir; bunlar yokken bu deney yalnizca yontemin dogru calistigini gosterir.
 
+## Kamera drone modeli (egitim hatti hazir, sonuc bekleniyor)
+
+    powershell -ExecutionPolicy Bypass -File ml\vision\run_vision.ps1                    # varsayilan: 15 bin egitim karesi, 50 epoch
+    powershell -ExecutionPolicy Bypass -File ml\vision\run_vision.ps1 -MaxTrain 5000 -Epochs 10   # hizli deneme
+
+- Veri: [pathikg/drone-detection-dataset](https://huggingface.co/datasets/pathikg/drone-detection-dataset)
+  (MIT; Pawelczyk & Wojtyra 2020, ~51 bin egitim / 2.6 bin test karesi, 640x480, tek sinif). Betik indirir (~4.7 GB).
+- Sizinti onlemi: kareler YouTube videolarindan; dogrulama her parquet dosyasinin son %10'luk bitisik blogu,
+  test veri setinin kendi test bolumu (egitimde kullanilmaz).
+- Baslangic: COCO on-egitimli YOLOv8n. Cikti: `models/vision_drone.pt`, `experiments/results/vision_drone/results.json`
+  (test mAP50, precision, recall, **boyuta gore yakalama** - kucuk/orta/buyuk drone - ve drone'suz karede yanlis alarm).
+- Bilinen sinir: tek sinifli model artik `person` tespit etmez; dost/dusman ayrimindaki "operator" ipucu kaybolur.
+  Kus/ucak gibi karistiricilar etiketli degil; yanlis alarm testi icin ayrica karistirici verisi gerekir.
+
+## Termal drone modeli (egitim hatti hazir, sonuc bekleniyor)
+
+1. Anti-UAV300'u [github.com/ZhaoJ9014/Anti-UAV](https://github.com/ZhaoJ9014/Anti-UAV) sayfasindaki Google Drive
+   baglantisindan indirip `%USERPROFILE%\data\anti_uav` altina acin (RGB + IR video ciftleri; yalnizca IR kullanilir).
+2. `powershell -ExecutionPolicy Bypass -File ml\thermal\run_thermal.ps1 -DataRoot "$env:USERPROFILE\data\anti_uav"`
+
+- Bolme **dizi duzeyinde** (veri setinin train/val/test klasorlerinden); ayni videonun kareleri farkli bolumlere dusmez.
+  Her 5 karede bir kare alinir, drone'un gorunmedigi karelerin 1/4'u negatif ornek olarak tutulur.
+- Cikti: `models/thermal_drone.pt` ve `experiments/results/thermal_drone/results.json` (kameradakiyle ayni olculer).
+- Sistemde: `thermal.enabled = true`, `thermal.detector = "yolo"`; kamera yoksa `thermal.video_path` ile bir IR videosu.
+- Bilinen sinir: Anti-UAV'daki drone'lar cogunlukla gokyuzu zemininde; farkli termal kamera/cozunurlukte basari dusebilir.
+
 ## Akustik drone siniflandirici (gercek veri)
 
 Kucuk bir CNN, 0.5 sn'lik log-mel spektrogramdan drone olasiligi uretir (`src/acoustic_engine/features.py`,
@@ -177,7 +211,9 @@ Yorum ve sinirlar:
 
 ## Planli (henuz yok)
 
-- Drone iceren acik veri seti / kendi kayitlariyla kamera modelinin ince ayari
+- Kamera ve termal modellerin egitilip sonuclarinin bu README'ye eklenmesi (hatlar hazir)
+- Kus/ucak/helikopter gibi karistiricilarla yanlis alarm testi (ornegin Svanstrom video verisi)
+- Akustik CNN'in sistemin kendi mikrofonuyla sahada denenmesi
 - Cok mikrofonlu dizi ile TDOA'nin gercek donanimda testi
 - Iz eslestirme (veri iliskilendirme); sensor saatlerinin senkronizasyonu (siralama tamponu ayni saati varsayar)
 - Sensor gecikmelerinin olculmesi ve tampon penceresinin buna gore ayari

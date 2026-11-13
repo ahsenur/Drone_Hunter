@@ -27,13 +27,21 @@
     "angle_mode": "band_sector",
     "mic_distance_m": 0.2,
     "tdoa_min_confidence": 0.2,
-    "mic_a_left": true
+    "mic_a_left": true,
+    "classifier": "bands",
+    "model_path": "models/acoustic_cnn_pcen_eq_adapted.pt",
+    "cnn_threshold": 0.5,
+    "cnn_smooth_windows": 3
   },
   "thermal": {
     "enabled": false,
     "camera_index": 1,
     "hotspot_threshold": 220,
-    "min_area": 80
+    "min_area": 80,
+    "detector": "hotspot",
+    "model_path": "models/thermal_drone.pt",
+    "confidence": 0.35,
+    "video_path": null
   },
   "stm32": {
     "enabled": false,

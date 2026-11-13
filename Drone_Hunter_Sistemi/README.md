@@ -182,7 +182,7 @@ Yorum ve sinirlar:
 - Bilinen sinir: tek sinifli model artik `person` tespit etmez; dost/dusman ayrimindaki "operator" ipucu kaybolur.
   Kus/ucak gibi karistiricilar etiketli degil; yanlis alarm testi icin ayrica karistirici verisi gerekir.
 
-## Termal drone modeli (egitim hatti hazir, sonuc bekleniyor)
+## Termal drone modeli
 
 Veri: **Svanstrom IR videolari** (akustik testte kullanilan veri setinin kizilotesi kismi; Zenodo 10.5281/zenodo.5500576):
 365 video, 320x256, 30 FPS, DRONE / BIRD / AIRPLANE / HELICOPTER, mesafe sinifi CLOSE / MEDIUM / DISTANT.
@@ -198,6 +198,28 @@ Veri: **Svanstrom IR videolari** (akustik testte kullanilan veri setinin kizilot
   karelerinde "drone" deme orani (yanlis alarm). Kamera modelinde olculemeyen kisim bu.
 - Sistemde: `thermal.enabled = true`, `thermal.detector = "yolo"`; kamera yoksa `thermal.video_path` ile bir IR videosu.
 - Alternatif: Anti-UAV icin `ml/thermal/prepare_thermal.py` + `run_thermal.ps1` (dogrulanmadi).
+
+### Sonuc (13 Kasim 2026, YOLOv8n, 640 px) - kismen basarili
+
+Test: 55 video (14 orta, 6 uzak, 4 yakin mesafe drone videosu + 31 kus/ucak/helikopter), egitimde hic kullanilmadi. Esik 0.25.
+
+| Olcu | Kisa deneme (her 15. kare, 10 epoch) | Tam (her 5. kare, erken durma: en iyi epoch 12/27) |
+|---|---|---|
+| Drone yakalama - YAKIN (kare) | 0.86 | 0.85 |
+| Drone yakalama - ORTA | 0.94 | 0.70 |
+| Drone yakalama - UZAK | 0.03 | **0.00** |
+| Kus karesinde "drone" deme | 0.17 | 0.10 |
+| Ucak karesinde "drone" deme | 0.08 | 0.08 |
+| Helikopter karesinde "drone" deme | 0.33 | 0.24 |
+| mAP50 (4 sinif) | 0.34 | 0.32 |
+
+Yorum ve sinirlar:
+- **Uzak drone tespit edilemiyor.** 320x256 IR karede uzak drone birkac piksel; 640'a buyutmek yetmiyor. Siradaki deney: `-Imgsz 1280`.
+- Tam egitim yanlis alarmlari azaltti (helikopter 0.33 -> 0.24, kus 0.17 -> 0.10) ama orta mesafe yakalama dustu: model daha temkinli.
+  Test yalnizca 14 orta mesafe videosu oldugu icin iki kosu arasindaki fark kismen gurultu olabilir.
+- Dogrulama mAP50 ~0.55, test 0.32: 255 egitim videosu ve kareleri birbirine cok benzer; model veri cesitliligiyle sinirli.
+- **En sik karisiklik helikopter -> drone** (ikisinde de sicak motor/rotor). Fuzyonda akustik CNN helikopteri
+  ayirabildigi icin (Svanstrom testinde helikopter yanlis alarmi 0) termal + akustik birlikte bu acigi kapatabilir; olculmedi.
 
 ## Akustik drone siniflandirici (gercek veri)
 

@@ -12,7 +12,7 @@ Bu bir arastirma prototipidir; saha dogrulamasi yapilmamistir.
 
 | Bilesen | Durum | Not |
 |---|---|---|
-| Kamera tespiti | Varsayilan model **drone icin degil**; drone modeli icin egitim hatti hazir, **henuz egitilmedi** | Varsayilan: hazir COCO YOLOv8n (drone sinifi yok). `ml/vision/run_vision.ps1` acik drone verisiyle (MIT) ince ayar yapar; sonra `vision.model_path = models/vision_drone.pt`. |
+| Kamera tespiti | **Drone verisiyle egitildi** (bagimsiz test mAP50 0.878) | YOLOv8n, 13.5 bin kare (MIT lisansli acik veri) ile ince ayar; `vision.model_path = models/vision_drone.pt`. Drone'suz kare ve kus/ucak verisi olmadigi icin yanlis alarm henuz olculmedi. Eski COCO modeline donmek icin `yolov8n.pt`. |
 | Akustik siniflandirma | Gercek veriyle egitilmis CNN **sisteme bagli** (config ile secilir) | `acoustic.classifier = "cnn"`: tespit karari egitilmis modelden (DADS + Svanstrom, asagida). Varsayilan hala eski kural (`"bands"`, 4 frekans bandi enerjisi, dogrulanmadi). CNN canli mikrofonla sahada denenmedi. |
 | Akustik mesafe | Yaklasik/uydurma | Enerjiden formulle uretiliyor, fiziksel olcum degil. CNN modunda akustik olay mesafe tasimaz. |
 | Akustik yon (TDOA) | **Algoritma var, orchestrator'a bagli, sentetik testte dogrulandi** | `src/acoustic_engine/tdoa.py` (GCC-PHAT). Config: `acoustic.angle_mode = "tdoa"` ile iki kanal kaydedilir. Iki mikrofonlu donanimda test edilmedi. |
@@ -145,7 +145,7 @@ sabit R, ogrenilen R ve gercek std'yi bilen "kahin" R karsilastirilir. Cikti: `e
 - Gercek dunyada asil zorluk, ortam ozelliklerini (sis, gurultu) sahada olcmek ve gercek acinin bilindigi kayit
   toplamaktir; bunlar yokken bu deney yalnizca yontemin dogru calistigini gosterir.
 
-## Kamera drone modeli (egitim hatti hazir, sonuc bekleniyor)
+## Kamera drone modeli
 
     powershell -ExecutionPolicy Bypass -File ml\vision\run_vision.ps1                    # varsayilan: 15 bin egitim karesi, 50 epoch
     powershell -ExecutionPolicy Bypass -File ml\vision\run_vision.ps1 -MaxTrain 5000 -Epochs 10   # hizli deneme
@@ -156,6 +156,28 @@ sabit R, ogrenilen R ve gercek std'yi bilen "kahin" R karsilastirilir. Cikti: `e
   test veri setinin kendi test bolumu (egitimde kullanilmaz).
 - Baslangic: COCO on-egitimli YOLOv8n. Cikti: `models/vision_drone.pt`, `experiments/results/vision_drone/results.json`
   (test mAP50, precision, recall, **boyuta gore yakalama** - kucuk/orta/buyuk drone - ve drone'suz karede yanlis alarm).
+### Sonuc (13 Kasim 2026, RTX 4050 Laptop, 50 epoch, 1.8 saat)
+
+Bagimsiz test: veri setinin kendi test bolumu, 2625 kare / 2863 drone, egitimde hic kullanilmadi. Esik 0.25, IoU 0.5.
+
+| Olcu | Kisa deneme (4.5 bin kare, 10 epoch) | Tam egitim (13.5 bin kare, 50 epoch) |
+|---|---|---|
+| mAP50 | 0.825 | **0.878** |
+| mAP50-95 | 0.383 | 0.427 |
+| Precision | 0.864 | 0.906 |
+| Recall | 0.758 | 0.818 |
+| Yakalama, kucuk drone (< 32x32 px, 1040 adet) | 0.689 | 0.772 |
+| Yakalama, orta (32-96 px, 1013 adet) | 0.783 | 0.821 |
+| Yakalama, buyuk (> 96 px, 810 adet) | 0.873 | 0.925 |
+
+Yorum ve sinirlar:
+- **Dogrulama kumesinde mAP50 0.984, testte 0.878.** Dogrulama kareleri egitimle ayni videolardan (bitisik blok);
+  komsu kareler benzer oldugu icin iyimser. Gercek basari olarak **test sonucu** alinmali.
+- Kucuk (uzak) drone en zor grup; tam egitimin en cok kazandirdigi yer de burasi (0.69 -> 0.77).
+- Veri setinde drone'suz kare yok; kus/ucak gibi karistiricilara verilen yanlis alarm orani bu deneyle olculemez
+  (Svanstrom gorunur isik videolari bunun icin aday).
+- Modeller (`*.pt`) git disidir; egitim grafikleri `experiments/results/vision_drone/`.
+
 - Bilinen sinir: tek sinifli model artik `person` tespit etmez; dost/dusman ayrimindaki "operator" ipucu kaybolur.
   Kus/ucak gibi karistiricilar etiketli degil; yanlis alarm testi icin ayrica karistirici verisi gerekir.
 

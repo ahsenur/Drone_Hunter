@@ -17,3 +17,4 @@ savunma_log.csv
 *.db-shm
 data/records/
 Drone_Hunter_Sistemi/runs/
+Drone_Hunter_Sistemi/experiments/results/*_drone/run_log.txt

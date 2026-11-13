@@ -45,9 +45,24 @@ class ThermalYoloAnalyzer:
         boxes = result.boxes
         if boxes is None or len(boxes) == 0:
             return None, display
-        confs = boxes.conf.cpu().numpy() if hasattr(boxes.conf, "cpu") else np.asarray(boxes.conf)
-        xyxy = boxes.xyxy.cpu().numpy() if hasattr(boxes.xyxy, "cpu") else np.asarray(boxes.xyxy)
-        k = int(np.argmax(confs))
+        as_np = lambda t: t.cpu().numpy() if hasattr(t, "cpu") else np.asarray(t)
+        confs = as_np(boxes.conf)
+        xyxy = as_np(boxes.xyxy)
+        # Cok sinifli model (Svanstrom: drone/bird/airplane/helicopter): yalnizca "drone" tehdit
+        # olayi uretir; diger siniflar ekranda gosterilir ve metadata'da sayilir.
+        names = {int(k): str(v).lower() for k, v in (getattr(self.model, "names", None) or {}).items()}
+        cls = as_np(boxes.cls).astype(int) if getattr(boxes, "cls", None) is not None else np.zeros(len(confs), int)
+        labels = [names.get(int(c), "drone") for c in cls]
+        others = [lb for lb in labels if lb != "drone"]
+        for (x0, y0, x1, y1), lb, cf in zip(xyxy, labels, confs):
+            if lb != "drone":
+                cv2.rectangle(display, (int(x0), int(y0)), (int(x1), int(y1)), (160, 160, 160), 1)
+                cv2.putText(display, f"{lb} {cf:.2f}", (int(x0), max(12, int(y0) - 4)),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.4, (160, 160, 160), 1)
+        drone_idx = [i for i, lb in enumerate(labels) if lb == "drone"]
+        if not drone_idx:
+            return None, display
+        k = max(drone_idx, key=lambda i: confs[i])
         x0, y0, x1, y1 = map(float, xyxy[k])
         conf = float(confs[k])
         width = display.shape[1]
@@ -64,6 +79,6 @@ class ThermalYoloAnalyzer:
             confidence=conf,
             threat_level="high" if conf >= 0.7 else "medium",
             metadata={"thermal_detector": "yolo", "bbox_xyxy": [round(v, 1) for v in (x0, y0, x1, y1)],
-                      "detections": int(len(confs))},
+                      "detections": len(drone_idx), "non_drone": others},
         )
         return event, display

@@ -26,31 +26,49 @@ sys.path.insert(0, str(ROOT / "ml" / "detection"))
 from yolo_dataset import recall_by_size  # noqa: E402
 
 
-def read_labels(lbl_path: pathlib.Path, w: int, h: int):
+def read_labels(lbl_path: pathlib.Path, w: int, h: int, cls_filter=None):
+    """xyxy piksel kutular. cls_filter verilirse yalnizca o sinif."""
     boxes = []
     if lbl_path.exists():
         for line in lbl_path.read_text(encoding="utf-8").split("\n"):
             parts = line.split()
             if len(parts) == 5:
-                _, cx, cy, bw, bh = map(float, parts)
+                c, cx, cy, bw, bh = map(float, parts)
+                if cls_filter is not None and int(c) != cls_filter:
+                    continue
                 boxes.append(((cx - bw / 2) * w, (cy - bh / 2) * h, (cx + bw / 2) * w, (cy + bh / 2) * h))
     return boxes
 
 
-def size_eval(model, data_root: pathlib.Path, split: str, imgsz: int, conf: float, limit: int):
-    import cv2
+def drone_class_id(model) -> int:
+    names = {int(k): str(v).lower() for k, v in model.names.items()}
+    return next((k for k, v in names.items() if v == "drone"), 0)
+
+
+def predict_split(model, data_root: pathlib.Path, split: str, imgsz: int, conf: float, limit: int):
+    """[(resim_yolu, orig_shape, xyxy dizisi, sinif dizisi)]"""
     imgs = sorted((data_root / "images" / split).glob("*.jpg"))
     if limit:
         imgs = imgs[:: max(1, len(imgs) // limit)][:limit]
-    gts, preds = [], []
+    out = []
     for k in range(0, len(imgs), 32):
         chunk = imgs[k:k + 32]
-        results = model.predict([str(p) for p in chunk], imgsz=imgsz, conf=conf, verbose=False)
-        for p, r in zip(chunk, results):
-            h, w = r.orig_shape
-            gts.append(read_labels(data_root / "labels" / split / (p.stem + ".txt"), w, h))
-            preds.append([tuple(map(float, b)) for b in r.boxes.xyxy.cpu().numpy()] if r.boxes is not None else [])
-    return recall_by_size(gts, preds), len(imgs)
+        for p, r in zip(chunk, model.predict([str(p) for p in chunk], imgsz=imgsz, conf=conf, verbose=False)):
+            xyxy = r.boxes.xyxy.cpu().numpy() if r.boxes is not None else []
+            cls = r.boxes.cls.cpu().numpy().astype(int) if r.boxes is not None else []
+            out.append((p, r.orig_shape, xyxy, cls))
+    return out
+
+
+def size_eval(model, data_root: pathlib.Path, split: str, imgsz: int, conf: float, limit: int):
+    """Yalnizca DRONE sinifi icin boyuta gore yakalama (cok sinifli modelde diger siniflar haric)."""
+    dcls = drone_class_id(model)
+    gts, preds = [], []
+    preds_all = predict_split(model, data_root, split, imgsz, conf, limit)
+    for p, (h, w), xyxy, cls in preds_all:
+        gts.append(read_labels(data_root / "labels" / split / (p.stem + ".txt"), w, h, cls_filter=dcls))
+        preds.append([tuple(map(float, b)) for b, c in zip(xyxy, cls) if int(c) == dcls])
+    return recall_by_size(gts, preds), len(preds_all)
 
 
 def main():
@@ -105,6 +123,11 @@ def main():
         "precision": round(float(m.box.mp), 4), "recall": round(float(m.box.mr), 4),
         "size_eval": {"conf": a.conf, "images": n_eval, **by_size},
     }
+    meta_path = data_root / "test_meta.json"
+    if split == "test" and meta_path.exists():
+        from class_eval import svanstrom_eval
+        results["test_by_video_meta"] = svanstrom_eval(model, data_root, json.loads(meta_path.read_text(encoding="utf-8")),
+                                                       a.imgsz, a.conf, drone_class_id(model))
     prep = data_root / "prep_summary.json"
     if prep.exists():
         results["data"] = json.loads(prep.read_text(encoding="utf-8"))

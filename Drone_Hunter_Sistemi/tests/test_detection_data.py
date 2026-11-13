@@ -119,8 +119,12 @@ class _Boxes:
 
 
 class FakeYolo:
-    def __init__(self, xyxy, conf):
-        self.r = type("R", (), {"boxes": _Boxes(xyxy, conf)})()
+    names = {0: "drone", 1: "bird"}
+
+    def __init__(self, xyxy, conf, cls=None):
+        b = _Boxes(xyxy, conf)
+        b.cls = np.zeros(len(b), int) if cls is None else np.asarray(cls)
+        self.r = type("R", (), {"boxes": b})()
 
     def predict(self, img, **kw):
         self.last_shape = img.shape
@@ -138,6 +142,16 @@ class ThermalYoloAnalyzerTest(unittest.TestCase):
         self.assertEqual(event.threat_level, "high")
         self.assertIsNone(event.distance_m)
         self.assertEqual(event.metadata["detections"], 2)
+
+    def test_bird_is_not_a_threat(self):
+        from thermal_engine.yolo_analyzer import ThermalYoloAnalyzer
+        an = ThermalYoloAnalyzer(model=FakeYolo([[10, 10, 20, 20]], [0.95], cls=[1]))
+        event, _ = an.analyze_frame(np.zeros((64, 64, 3), np.uint8))
+        self.assertIsNone(event)
+        an = ThermalYoloAnalyzer(model=FakeYolo([[10, 10, 20, 20], [40, 40, 50, 50]], [0.95, 0.5], cls=[1, 0]))
+        event, _ = an.analyze_frame(np.zeros((64, 64, 3), np.uint8))
+        self.assertAlmostEqual(event.confidence, 0.5)
+        self.assertEqual(event.metadata["non_drone"], ["bird"])
 
     def test_no_detection(self):
         from thermal_engine.yolo_analyzer import ThermalYoloAnalyzer

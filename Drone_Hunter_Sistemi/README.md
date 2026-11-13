@@ -22,7 +22,7 @@ Bu bir arastirma prototipidir; saha dogrulamasi yapilmamistir.
 | Sensor sagligi | **Yeni, testli** | OK / STALE / FAULT / UNKNOWN. "Hedef yok" ile "sensor bozuk" ayrilir. |
 | RF bozulma modu | Kismen | Tetikleyici 1: radar metninde "ILETISIM KESINTISI" (`Delta>0` etiketi, simulasyonda neredeyse hep aktif, RF olcumu degil). Tetikleyici 2 (yeni): radar heartbeat zaman asimi. Gercek jammer testi yok. |
 | Tehdit skoru, dost/dusman | Calisiyor | Elle ayarlanmis agirliklarla kural tabanli, aciklanabilir. |
-| Termal | Kapali; drone modeli icin egitim hatti hazir, **henuz egitilmedi** | Donanim yok. Eski kural: esigi asan en buyuk sicak bolge (drone'a ozgu degil). Yeni: `thermal.detector = "yolo"` ile Anti-UAV kizilotesi videolarinda egitilecek model; `thermal.video_path` ile kamera olmadan IR videosu uzerinde calisir. |
+| Termal | Kapali; drone modeli icin egitim hatti hazir, **henuz egitilmedi** | Donanim yok. Eski kural: esigi asan en buyuk sicak bolge (drone'a ozgu degil). Yeni: `thermal.detector = "yolo"` ile Svanstrom kizilotesi videolarinda egitilecek 4 sinifli model (kus/ucak/helikopteri ayirir); `thermal.video_path` ile kamera olmadan IR videosu uzerinde calisir. |
 | STM32 | Kopru kodu var, kapali | Kart yazilimi bu repoda yer almiyor. |
 
 ## Tez dogrultusunda yapilan degisiklikler
@@ -91,6 +91,7 @@ Bu klasorden (`Drone_Hunter_Sistemi/`) PowerShell'de:
     python tests\test_reliability.py
     python tests\test_acoustic_cnn.py
     python tests\test_detection_data.py
+    python tests\test_svanstrom_labels.py
 
 
 TDOA testi idealize sentetik sinyal kullanir (yansima, ruzgar, mikrofon farki yok); gercek ortamdaki
@@ -183,15 +184,20 @@ Yorum ve sinirlar:
 
 ## Termal drone modeli (egitim hatti hazir, sonuc bekleniyor)
 
-1. Anti-UAV300'u [github.com/ZhaoJ9014/Anti-UAV](https://github.com/ZhaoJ9014/Anti-UAV) sayfasindaki Google Drive
-   baglantisindan indirip `%USERPROFILE%\data\anti_uav` altina acin (RGB + IR video ciftleri; yalnizca IR kullanilir).
-2. `powershell -ExecutionPolicy Bypass -File ml\thermal\run_thermal.ps1 -DataRoot "$env:USERPROFILE\data\anti_uav"`
+Veri: **Svanstrom IR videolari** (akustik testte kullanilan veri setinin kizilotesi kismi; Zenodo 10.5281/zenodo.5500576):
+365 video, 320x256, 30 FPS, DRONE / BIRD / AIRPLANE / HELICOPTER, mesafe sinifi CLOSE / MEDIUM / DISTANT.
 
-- Bolme **dizi duzeyinde** (veri setinin train/val/test klasorlerinden); ayni videonun kareleri farkli bolumlere dusmez.
-  Her 5 karede bir kare alinir, drone'un gorunmedigi karelerin 1/4'u negatif ornek olarak tutulur.
-- Cikti: `models/thermal_drone.pt` ve `experiments/results/thermal_drone/results.json` (kameradakiyle ayni olculer).
+    powershell -ExecutionPolicy Bypass -File ml\thermal\run_thermal_svanstrom.ps1
+    powershell -ExecutionPolicy Bypass -File ml\thermal\run_thermal_svanstrom.ps1 -Every 15 -Epochs 10   # hizli deneme
+
+- **Etiketler:** MATLAB `groundTruth` nesnesi; scipy dogrudan acamiyor (`MatlabOpaque`). `ml/thermal/svanstrom_labels.py`
+  nesnenin gizli MCOS akisini cozer (IR_DRONE_001: 301 karenin 301'inde kutu, kutular gorsel olarak dogrulandi).
+- **4 sinif:** model kus/ucak/helikopteri drone'dan ayirmayi ogrenir; sistemde yalnizca `drone` tehdit olayi uretir.
+- **Bolme:** video duzeyinde; her (sinif, mesafe) grubunda numara sirasiyla bitisik %70/15/15 (ardisik videolar ayni ucusa ait olabilir).
+- **Ek test olculeri** (`results.json` -> `test_by_video_meta`): mesafeye gore drone yakalama ve kus/ucak/helikopter
+  karelerinde "drone" deme orani (yanlis alarm). Kamera modelinde olculemeyen kisim bu.
 - Sistemde: `thermal.enabled = true`, `thermal.detector = "yolo"`; kamera yoksa `thermal.video_path` ile bir IR videosu.
-- Bilinen sinir: Anti-UAV'daki drone'lar cogunlukla gokyuzu zemininde; farkli termal kamera/cozunurlukte basari dusebilir.
+- Alternatif: Anti-UAV icin `ml/thermal/prepare_thermal.py` + `run_thermal.ps1` (dogrulanmadi).
 
 ## Akustik drone siniflandirici (gercek veri)
 

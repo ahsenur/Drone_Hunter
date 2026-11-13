@@ -23,7 +23,11 @@
   "acoustic": {
     "enabled": true,
     "poll_interval": 0.8,
-    "track_ttl_s": 1.2
+    "track_ttl_s": 1.2,
+    "angle_mode": "band_sector",
+    "mic_distance_m": 0.2,
+    "tdoa_min_confidence": 0.2,
+    "mic_a_left": true
   },
   "thermal": {
     "enabled": false,

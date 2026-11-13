@@ -47,5 +47,41 @@ class TdoaTest(unittest.TestCase):
         self.assertLess(np.median(errs), 6.0)
 
 
+class TdoaOrchestratorBridgeTest(unittest.TestCase):
+    """Orkestratorun kullandigi aci secimi (donanimsiz)."""
+
+    def setUp(self):
+        from acoustic_engine.bearing_source import acoustic_angle
+        self.acoustic_angle = acoustic_angle
+        self.rng = np.random.default_rng(5)
+
+    def test_tdoa_gives_fusion_angle(self):
+        a, b = make_pair(30, 0.2, 22050, 10, self.rng)
+        angle, meta = self.acoustic_angle("tdoa", "IHA", stereo=(a, b), fs=22050, mic_distance_m=0.2)
+        self.assertAlmostEqual(angle, 120.0, delta=2.0)          # 90 + 30
+        self.assertEqual(meta["tdoa_status"], "ok")
+        self.assertFalse(meta["sector_only"])
+
+    def test_mic_a_on_right_mirrors(self):
+        a, b = make_pair(30, 0.2, 22050, 10, self.rng)
+        angle, _ = self.acoustic_angle("tdoa", "IHA", stereo=(a, b), fs=22050, mic_distance_m=0.2, mic_a_left=False)
+        self.assertAlmostEqual(angle, 60.0, delta=2.0)
+
+    def test_uncorrelated_noise_gives_no_angle(self):
+        for _ in range(10):
+            a = self.rng.standard_normal(11025)
+            b = self.rng.standard_normal(11025)
+            angle, meta = self.acoustic_angle("tdoa", "IHA", stereo=(a, b), fs=22050, mic_distance_m=0.2)
+            self.assertIsNone(angle)
+            self.assertEqual(meta["tdoa_status"], "weak_correlation")
+
+    def test_missing_stereo_and_other_modes(self):
+        self.assertEqual(self.acoustic_angle("tdoa", "IHA", stereo=None)[1]["tdoa_status"], "no_stereo")
+        self.assertEqual(self.acoustic_angle("band_sector", "IHA")[0], 120.0)
+        self.assertIsNone(self.acoustic_angle("none", "IHA")[0])
+        with self.assertRaises(ValueError):
+            self.acoustic_angle("sihir", "IHA")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

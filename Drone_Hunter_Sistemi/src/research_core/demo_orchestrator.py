@@ -25,6 +25,7 @@ from research_core.run_recorder import RunRecorder
 from research_core.sensor_health import SensorHealthMonitor
 from thermal_engine import ThermalSignatureAnalyzer
 from acoustic_engine.analyzer import AkustikMotor
+from acoustic_engine.bearing_source import acoustic_angle
 
 
 class DemoOrchestrator:
@@ -102,7 +103,14 @@ class DemoOrchestrator:
         self._last_stm32_status = "devre disi"
 
         self.acoustic_enabled = bool(self.config.get("acoustic", {}).get("enabled", True))
-        self.acoustic = AkustikMotor() if self.acoustic_enabled else None
+        acoustic_cfg = self.config.get("acoustic", {})
+        # Akustik aci kaynagi: band_sector (eski, sabit aci) | tdoa (iki mikrofon) | none
+        self.acoustic_angle_mode = str(acoustic_cfg.get("angle_mode", "band_sector"))
+        self.acoustic_mic_distance_m = float(acoustic_cfg.get("mic_distance_m", 0.2))
+        self.acoustic_tdoa_min_conf = float(acoustic_cfg.get("tdoa_min_confidence", 0.2))
+        self.acoustic_mic_a_left = bool(acoustic_cfg.get("mic_a_left", True))
+        channels = 2 if self.acoustic_angle_mode == "tdoa" else 1
+        self.acoustic = AkustikMotor(channels=channels) if self.acoustic_enabled else None
         self.acoustic_poll_interval = float(self.config.get("acoustic", {}).get("poll_interval", 0.8))
         self.acoustic_track_ttl = float(self.config.get("acoustic", {}).get("track_ttl_s", 1.2))
         self._last_acoustic_event: Optional[TargetEvent] = None
@@ -438,19 +446,22 @@ class DemoOrchestrator:
                     else:
                         self.health.heartbeat("acoustic")
                     if threats:
-                        band_angle_map = {
-                            "ARABA": 35.0,
-                            "INSAN": 80.0,
-                            "IHA": 120.0,
-                            "ROKET_BENZERI": 155.0,
-                        }
                         strongest = max(threats, key=lambda item: float(item.get("enerji", 0.0)))
                         strongest_band_label = str(strongest.get("band_label", "ACOUSTIC_TARGET"))
+                        angle, angle_meta = acoustic_angle(
+                            self.acoustic_angle_mode,
+                            strongest_band_label,
+                            stereo=self.acoustic.last_stereo,
+                            fs=self.acoustic.sr,
+                            mic_distance_m=self.acoustic_mic_distance_m,
+                            min_confidence=self.acoustic_tdoa_min_conf,
+                            mic_a_left=self.acoustic_mic_a_left,
+                        )
                         self._last_acoustic_event = build_target_event(
                             source="acoustic",
                             target_detected=True,
                             target_id=str(strongest.get("id", "acoustic_target")),
-                            angle_deg=float(band_angle_map.get(str(strongest.get("band_label", "")), 90.0)),
+                            angle_deg=angle,
                             distance_m=float(strongest.get("metre", 0.0)),
                             confidence=min(1.0, float(strongest.get("enerji", 0.0)) * 20.0),
                             threat_level="medium" if strongest.get("tip") == "SINYAL" else "high",
@@ -458,7 +469,7 @@ class DemoOrchestrator:
                                 "signature_type": strongest.get("tip", "unknown"),
                                 "band_label": strongest_band_label,
                                 "dominant_freq": strongest.get("dominant_freq"),
-                                "sector_only": True,
+                                **angle_meta,
                             },
                         )
                         self._last_acoustic_events = [self._last_acoustic_event]

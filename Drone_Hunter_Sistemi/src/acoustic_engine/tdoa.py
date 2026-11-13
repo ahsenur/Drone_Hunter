@@ -71,3 +71,25 @@ def bearing_to_fusion_deg(angle_deg: float) -> float:
     elle dogrulanmalidir.
     """
     return 90.0 + float(angle_deg)
+
+
+def fusion_bearing_from_pair(
+    sig_a: np.ndarray,
+    sig_b: np.ndarray,
+    fs: float,
+    mic_distance_m: float,
+    min_confidence: float = 0.2,
+    mic_a_left: bool = True,
+):
+    """
+    Orkestrator icin tek adim: iki kanaldan fuzyon acisi (0-180) uretir.
+
+    Korelasyon tepesi zayifsa (confidence < min_confidence) None doner; bu durumda
+    akustik olay aci TASIMAZ ve Kalman'a girmez. Gurultu tek basina rastgele bir aci
+    urettigi icin (bkz. testler) bu esik onemlidir. A mikrofonu sagdaysa aci aynalanir.
+    """
+    est = estimate_bearing(sig_a, sig_b, fs, mic_distance_m)
+    if est["confidence"] < float(min_confidence):
+        return None
+    angle = est["angle_deg"] if mic_a_left else -est["angle_deg"]
+    return {**est, "fusion_angle_deg": bearing_to_fusion_deg(angle)}

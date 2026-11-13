@@ -15,7 +15,7 @@ Bu bir arastirma prototipidir; saha dogrulamasi yapilmamistir.
 | Kamera tespiti | Calisiyor, **drone icin degil** | Hazir COCO YOLOv8n; COCO'da drone sinifi yok. Drone verisiyle ince ayar planli. |
 | Akustik siniflandirma | Calisiyor (kaba) | Tek mikrofon, 4 frekans bandi enerjisi. Dogrulanmadi. |
 | Akustik mesafe | Yaklasik/uydurma | Enerjiden formulle uretiliyor, fiziksel olcum degil. |
-| Akustik yon (TDOA) | **Algoritma var, sentetik testte dogrulandi** | `src/acoustic_engine/tdoa.py` (GCC-PHAT). Iki mikrofonlu donanimda test edilmedi, orchestrator'a bagli degil. |
+| Akustik yon (TDOA) | **Algoritma var, orchestrator'a bagli, sentetik testte dogrulandi** | `src/acoustic_engine/tdoa.py` (GCC-PHAT). Config: `acoustic.angle_mode = "tdoa"` ile iki kanal kaydedilir. Iki mikrofonlu donanimda test edilmedi. |
 | Radar | **Simulasyon** | ROS2 turtlesim (`external/`). `Delta`, hedef yon dogrusu ile sabit bir hiperbol arasindaki kesisim diskriminantidir; konumlama degil geometrik testtir. Ayrintilar: `external/README.md`. |
 | Fuzyon | Calisiyor | **Yeni:** yon (aci) icin Kalman filtresi + zaman damgasina gore min-heap siralama tamponu (`src/tracking/`). Iz dogrulanana kadar eski agirlikli ortalama kullanilir. Olcum gurultuleri (R) varsayimsal. Veri iliskilendirme yok (aktif her sey tek hedef). |
 | Zaman asimi / bayat veri | **Yeni, testli** | Kaynak basina azami olay yasi; asan olay fuzyondan cikar. |
@@ -56,6 +56,15 @@ Bu bir arastirma prototipidir; saha dogrulamasi yapilmamistir.
    **Sinir:** ETA, mesafe olcumu kadar iyidir; akustik mesafe yaklasik oldugu icin `range_source == "acoustic"`
    iken ETA kaba bir tahmindir. Veri iliskilendirme olmadigindan pipeline su an tek hedef (`T1`) besler;
    kuyruk coklu hedefe hazirdir ve testleri coklu hedefle yapilir.
+11. **TDOA orchestrator'a baglandi** (`acoustic_engine/bearing_source.py`). `orchestrator_config.json` icinde
+   `acoustic.angle_mode`:
+   - `"band_sector"` (varsayilan, eski davranis): frekans bandina gore **sabit** aci (IHA -> 120 derece). Bu bir yon
+     olcumu degildir ve Kalman'a da girer; gercek kullanimda `"tdoa"` ya da `"none"` secilmeli.
+   - `"tdoa"`: iki kanal kaydedilir (`mic_distance_m`, `mic_a_left`), GCC-PHAT ile aci bulunur. Korelasyon tepesi
+     zayifsa (`tdoa_min_confidence`, varsayilan 0.2) aci verilmez; testte ilisiksiz gurultu hep reddedildi, 0 dB'de
+     30 derecelik kaynak ~0.3 guvenle kabul edildi. Metadata: `angle_method`, `tdoa_status`, `tdoa_confidence`.
+   - `"none"`: akustik yalnizca tespit verir, aci vermez.
+   Varsayilan, demo davranisi bozulmasin diye `band_sector` birakildi.
 
 ## Testler
 

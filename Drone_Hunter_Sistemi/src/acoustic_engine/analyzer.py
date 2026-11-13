@@ -6,8 +6,12 @@ import sounddevice as sd
 
 
 class AkustikMotor:
-    def __init__(self):
+    def __init__(self, channels: int = 1):
         self.sr = 22050
+        # channels=2 ise iki mikrofon birlikte kaydedilir; analiz kanal ortalamasiyla yapilir,
+        # ham kanallar TDOA yon kestirimi icin `last_stereo`da saklanir.
+        self.channels = max(1, int(channels))
+        self.last_stereo = None
         # Sensor sagligi: son basarili okuma ve son hata. "hedef yok" ile "mikrofon bozuk"
         # ayrimi icin kullanilir (eskiden ikisi de [] donuyordu).
         self.last_ok_ts = None
@@ -22,9 +26,14 @@ class AkustikMotor:
 
     def coklu_analiz_et(self):
         try:
-            kayit = sd.rec(int(self.saniye * self.sr), samplerate=self.sr, channels=1)
+            kayit = sd.rec(int(self.saniye * self.sr), samplerate=self.sr, channels=self.channels)
             sd.wait()
-            audio_data = kayit.flatten()
+            if self.channels >= 2 and kayit.ndim == 2 and kayit.shape[1] >= 2:
+                self.last_stereo = (kayit[:, 0].astype(float).copy(), kayit[:, 1].astype(float).copy())
+                audio_data = kayit[:, :2].mean(axis=1)
+            else:
+                self.last_stereo = None
+                audio_data = kayit.flatten()
             if np.max(np.abs(audio_data)) > 0:
                 audio_data = audio_data / np.max(np.abs(audio_data))
 

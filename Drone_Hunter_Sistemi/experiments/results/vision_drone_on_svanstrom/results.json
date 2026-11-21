@@ -1,0 +1,126 @@
+{
+  "name": "vision_drone_on_svanstrom",
+  "base_model": "models\\vision_drone.pt",
+  "epochs": null,
+  "imgsz": 640,
+  "train_minutes": 0.0,
+  "eval_split": "test",
+  "eval_data": "C:\\Users\\ahsenur\\data\\drone_vision_svanstrom\\yolo\\data.yaml",
+  "size_eval": {
+    "conf": 0.25,
+    "images": 2845,
+    "kucuk": {
+      "yakalanan": 56,
+      "toplam": 808,
+      "recall": 0.0693
+    },
+    "orta": {
+      "yakalanan": 155,
+      "toplam": 421,
+      "recall": 0.3682
+    },
+    "buyuk": {
+      "yakalanan": 9,
+      "toplam": 10,
+      "recall": 0.9
+    },
+    "bos_goruntu": 1771,
+    "bos_goruntude_yanlis_alarm_orani": 0.939
+  },
+  "test_by_video_meta": {
+    "conf": 0.25,
+    "drone_kare_yakalama": {
+      "CLOSE": {
+        "oran": 0.658,
+        "pay": 127,
+        "kare": 193
+      },
+      "DISTANT": {
+        "oran": 0.0,
+        "pay": 0,
+        "kare": 254
+      },
+      "MEDIUM": {
+        "oran": 0.1483,
+        "pay": 93,
+        "kare": 627
+      }
+    },
+    "yanlis_drone_alarmi": {
+      "AIRPLANE": {
+        "oran": 0.9889,
+        "pay": 626,
+        "kare": 633
+      },
+      "BIRD": {
+        "oran": 0.9368,
+        "pay": 474,
+        "kare": 506
+      },
+      "HELICOPTER": {
+        "oran": 0.8908,
+        "pay": 563,
+        "kare": 632
+      }
+    }
+  },
+  "data": {
+    "train": {
+      "video": 195,
+      "goruntu": 12273,
+      "kutu": 13257,
+      "dagilim": {
+        "AIRPLANE/CLOSE": 11,
+        "AIRPLANE/DISTANT": 17,
+        "AIRPLANE/MEDIUM": 11,
+        "BIRD/CLOSE": 6,
+        "BIRD/DISTANT": 14,
+        "BIRD/MEDIUM": 15,
+        "DRONE/CLOSE": 15,
+        "DRONE/DISTANT": 17,
+        "DRONE/MEDIUM": 48,
+        "HELICOPTER/CLOSE": 19,
+        "HELICOPTER/DISTANT": 6,
+        "HELICOPTER/MEDIUM": 16
+      }
+    },
+    "val": {
+      "video": 45,
+      "goruntu": 2851,
+      "kutu": 3029,
+      "dagilim": {
+        "AIRPLANE/CLOSE": 3,
+        "AIRPLANE/DISTANT": 4,
+        "AIRPLANE/MEDIUM": 3,
+        "BIRD/CLOSE": 2,
+        "BIRD/DISTANT": 3,
+        "BIRD/MEDIUM": 3,
+        "DRONE/CLOSE": 3,
+        "DRONE/DISTANT": 4,
+        "DRONE/MEDIUM": 10,
+        "HELICOPTER/CLOSE": 4,
+        "HELICOPTER/DISTANT": 2,
+        "HELICOPTER/MEDIUM": 4
+      }
+    },
+    "test": {
+      "video": 45,
+      "goruntu": 2845,
+      "kutu": 3091,
+      "dagilim": {
+        "AIRPLANE/CLOSE": 3,
+        "AIRPLANE/DISTANT": 4,
+        "AIRPLANE/MEDIUM": 3,
+        "BIRD/CLOSE": 2,
+        "BIRD/DISTANT": 3,
+        "BIRD/MEDIUM": 3,
+        "DRONE/CLOSE": 3,
+        "DRONE/DISTANT": 4,
+        "DRONE/MEDIUM": 10,
+        "HELICOPTER/CLOSE": 4,
+        "HELICOPTER/DISTANT": 2,
+        "HELICOPTER/MEDIUM": 4
+      }
+    }
+  }
+}

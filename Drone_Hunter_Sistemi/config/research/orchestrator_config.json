@@ -14,7 +14,8 @@
     "db_path": "data/records/dronehunter.db"
   },
   "vision": {
-    "model_path": "models/vision_drone.pt",
+    "model_path": "models/vision_drone4.pt",
+    "non_threat_labels": ["bird", "airplane", "helicopter"],
     "camera_index": 0,
     "confidence": 0.4,
     "frame_skip": 2,

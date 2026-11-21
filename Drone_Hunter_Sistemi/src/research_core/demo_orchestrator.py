@@ -94,6 +94,9 @@ class DemoOrchestrator:
         self.camera_available = self.cap.isOpened()
         self.frame_skip = max(1, int(self.vision_cfg.get("frame_skip", 2)))
         self.imgsz = int(self.vision_cfg.get("imgsz", 416))
+        # 4 sinifli kamera modeli (drone/bird/airplane/helicopter): bu etiketler ekranda gosterilir
+        # ama fuzyona tespit olarak GIRMEZ; yoksa kus da bir "hedef" sayilirdi.
+        self.non_threat_labels = {str(x).lower() for x in self.vision_cfg.get("non_threat_labels", [])}
         self._frame_index = 0
         self._last_vision_event: Optional[TargetEvent] = None
         self._last_detection_count = 0
@@ -383,6 +386,10 @@ class DemoOrchestrator:
                     "selected": False,
                 }
             )
+            if str(label).lower() in self.non_threat_labels:
+                detections[-1]["friend_foe"] = "tehdit_degil"
+                detections[-1]["reason"] = f"{label}: tehdit disi ucan cisim"
+                continue
             candidates.append(
                 {
                     "label": label,
@@ -397,6 +404,9 @@ class DemoOrchestrator:
         self._last_detection_count = len(candidates)
         self._last_detections = detections
         self._draw_cached_detections(frame)
+        if not candidates:                        # yalnizca kus/ucak/helikopter goruldu
+            self._last_vision_event = None
+            return None, frame
         best = max(candidates, key=lambda item: item["priority"])
         for detection in self._last_detections:
             if detection["label"] == str(best["label"]) and abs(detection["angle"] - float(best["angle"])) < 0.6:
@@ -702,6 +712,8 @@ class DemoOrchestrator:
             return (0, 255, 0)
         if label == "tehdit":
             return (0, 0, 255)
+        if label == "tehdit_degil":
+            return (160, 160, 160)
         return (0, 180, 255)
 
     @staticmethod

@@ -140,7 +140,7 @@ def main():
     if not a.eval_only:
         shutil.copy2(best, ROOT / "models" / f"{a.name}.pt")
     print(json.dumps(results, indent=2, ensure_ascii=False))
-    print(f"model: models/{a.name}.pt | sonuclar: {out_dir / 'results.json'}")
+    print(f"model: {a.eval_only or f'models/{a.name}.pt'} | sonuclar: {out_dir / 'results.json'}")
 
 
 if __name__ == "__main__":

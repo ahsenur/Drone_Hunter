@@ -18,3 +18,5 @@ savunma_log.csv
 data/records/
 Drone_Hunter_Sistemi/runs/
 Drone_Hunter_Sistemi/experiments/results/*_drone/run_log.txt
+Drone_Hunter_Sistemi/experiments/results/*/run_log.txt
+!Drone_Hunter_Sistemi/experiments/results/acoustic/run_log.txt

@@ -12,7 +12,7 @@ Bu bir arastirma prototipidir; saha dogrulamasi yapilmamistir.
 
 | Bilesen | Durum | Not |
 |---|---|---|
-| Kamera tespiti | **Drone verisiyle egitildi** (bagimsiz test mAP50 0.878) | YOLOv8n, 13.5 bin kare (MIT lisansli acik veri) ile ince ayar; `vision.model_path = models/vision_drone.pt`. Drone'suz kare ve kus/ucak verisi olmadigi icin yanlis alarm henuz olculmedi. Eski COCO modeline donmek icin `yolov8n.pt`. |
+| Kamera tespiti | **4 sinifli model (drone/kus/ucak/helikopter)**; kus/ucak yanlis alarmi olculdu | Ilk (yalnizca drone) model kus/ucak karelerinin %94-99'una drone diyordu. Acik drone verisi + Svanstrom ile yeniden egitilen model: kus %6, ucak %25, helikopter %21; yakin/orta drone yakalama %99/%96. `vision.model_path = models/vision_drone4.pt`; kus/ucak/helikopter ekranda gosterilir, fuzyona girmez (`vision.non_threat_labels`). |
 | Akustik siniflandirma | Gercek veriyle egitilmis CNN **sisteme bagli** (config ile secilir) | `acoustic.classifier = "cnn"`: tespit karari egitilmis modelden (DADS + Svanstrom, asagida). Varsayilan hala eski kural (`"bands"`, 4 frekans bandi enerjisi, dogrulanmadi). CNN canli mikrofonla sahada denenmedi. |
 | Akustik mesafe | Yaklasik/uydurma | Enerjiden formulle uretiliyor, fiziksel olcum degil. CNN modunda akustik olay mesafe tasimaz. |
 | Akustik yon (TDOA) | **Algoritma var, orchestrator'a bagli, sentetik testte dogrulandi** | `src/acoustic_engine/tdoa.py` (GCC-PHAT). Config: `acoustic.angle_mode = "tdoa"` ile iki kanal kaydedilir. Iki mikrofonlu donanimda test edilmedi. |
@@ -181,6 +181,35 @@ Yorum ve sinirlar:
 
 - Bilinen sinir: tek sinifli model artik `person` tespit etmez; dost/dusman ayrimindaki "operator" ipucu kaybolur.
   Kus/ucak gibi karistiricilar etiketli degil; yanlis alarm testi icin ayrica karistirici verisi gerekir.
+
+### Ikinci tur: kus/ucak yanlis alarmi ve 4 sinifli model (21 Kasim 2026)
+
+Ilk modelin test kumesinde ne kus ne ucak vardi. Svanstrom normal kamera videolarinda (285 video, 640x512;
+video duzeyinde bolme, test: 45 video / 2845 kare) iki model karsilastirildi. Esik 0.25, kare duzeyi.
+
+    powershell -ExecutionPolicy Bypass -File ml\vision\run_vision_svanstrom.ps1
+
+| Svanstrom test kumesi | Ilk model (yalnizca drone) | **4 sinifli model** |
+|---|---|---|
+| Ucak karesinde "drone" deme | **0.99** | 0.25 |
+| Kus karesinde "drone" deme | **0.94** | 0.06 |
+| Helikopter karesinde "drone" deme | **0.89** | 0.21 |
+| Drone yakalama - YAKIN | 0.66 | **0.99** |
+| Drone yakalama - ORTA | 0.15 | **0.96** |
+| Drone yakalama - UZAK | 0.00 | 0.09 |
+
+| Ilk acik test kumesi (pathikg, 2625 kare) | Ilk model | 4 sinifli model |
+|---|---|---|
+| Yakalama, kucuk / orta / buyuk drone | 0.77 / 0.82 / 0.93 | 0.70 / 0.80 / 0.89 |
+
+Yorum ve sinirlar:
+- **Ilk model aslinda "ucan cisim dedektoru"ydu:** kendi test kumesinde mAP50 0.88 alirken kus/ucak karelerinin
+  %94-99'una drone diyordu. Egitim verisinde karistirici sinif yoksa yuksek mAP yaniltici olabiliyor.
+- Yeni model kus/ucak/helikopteri buyuk olcude ayiriyor ve Svanstrom kamerasindaki drone'lari da cok daha iyi buluyor
+  (ilk model bu kamerada orta mesafede %15'te kaliyordu: alan kaymasi).
+- **Bedeli:** ilk acik test kumesinde drone yakalama 3-7 puan dustu (en cok kucuk drone'da). Ucak ve helikopter
+  yanlis alarmi hala %20-25; uzak drone (%9) cozulmedi. Egitim: 30 epoch, 2.6 saat; dogrulama mAP50 en iyi 0.87 (epoch 17).
+- Termal modelde oldugu gibi helikopter en sik karisan sinif. Uzak hedef her iki kamerada da acik problem.
 
 ## Termal drone modeli
 

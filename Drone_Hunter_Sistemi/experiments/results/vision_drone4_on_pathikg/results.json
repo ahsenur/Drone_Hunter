@@ -1,0 +1,47 @@
+{
+  "name": "vision_drone4_on_pathikg",
+  "base_model": "models\\vision_drone4.pt",
+  "epochs": null,
+  "imgsz": 640,
+  "train_minutes": 0.0,
+  "eval_split": "test",
+  "eval_data": "C:\\Users\\ahsenur\\data\\drone_vision\\yolo\\data.yaml",
+  "size_eval": {
+    "conf": 0.25,
+    "images": 2625,
+    "kucuk": {
+      "yakalanan": 727,
+      "toplam": 1040,
+      "recall": 0.699
+    },
+    "orta": {
+      "yakalanan": 811,
+      "toplam": 1013,
+      "recall": 0.8006
+    },
+    "buyuk": {
+      "yakalanan": 724,
+      "toplam": 810,
+      "recall": 0.8938
+    },
+    "bos_goruntu": 0,
+    "bos_goruntude_yanlis_alarm_orani": null
+  },
+  "data": {
+    "train": {
+      "goruntu": 13500,
+      "kutu": 13859,
+      "bos_goruntu": 0
+    },
+    "val": {
+      "goruntu": 1503,
+      "kutu": 1544,
+      "bos_goruntu": 0
+    },
+    "test": {
+      "goruntu": 2625,
+      "kutu": 2863,
+      "bos_goruntu": 0
+    }
+  }
+}

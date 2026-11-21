@@ -84,6 +84,9 @@ def main():
     ap.add_argument("--conf", type=float, default=0.25, help="boyut degerlendirmesinde esik")
     ap.add_argument("--eval-limit", type=int, default=3000)
     ap.add_argument("--eval-only", help="egitmeden bu agirliklari degerlendir")
+    ap.add_argument("--skip-val", action="store_true",
+                    help="Ultralytics mAP'ini atla (model ile veri setinin sinif sayisi farkliysa); "
+                         "yalnizca drone sinifi icin kendi olculerimiz hesaplanir")
     a = ap.parse_args()
 
     from ultralytics import YOLO
@@ -113,16 +116,17 @@ def main():
 
     model = YOLO(str(best))
     split = "test" if (data_root / "images" / "test").exists() else "val"
-    m = model.val(data=str(data_yaml), split=split, imgsz=a.imgsz, device=device, plots=False, verbose=False)
     by_size, n_eval = size_eval(model, data_root, split, a.imgsz, a.conf, a.eval_limit)
-
     results = {
-        "name": a.name, "base_model": a.model, "epochs": a.epochs, "imgsz": a.imgsz,
-        "train_minutes": round(train_min, 1), "eval_split": split,
-        "mAP50": round(float(m.box.map50), 4), "mAP50_95": round(float(m.box.map), 4),
-        "precision": round(float(m.box.mp), 4), "recall": round(float(m.box.mr), 4),
-        "size_eval": {"conf": a.conf, "images": n_eval, **by_size},
+        "name": a.name, "base_model": a.model if not a.eval_only else a.eval_only,
+        "epochs": None if a.eval_only else a.epochs, "imgsz": a.imgsz,
+        "train_minutes": round(train_min, 1), "eval_split": split, "eval_data": str(data_yaml),
     }
+    if not a.skip_val:
+        m = model.val(data=str(data_yaml), split=split, imgsz=a.imgsz, device=device, plots=False, verbose=False)
+        results.update({"mAP50": round(float(m.box.map50), 4), "mAP50_95": round(float(m.box.map), 4),
+                        "precision": round(float(m.box.mp), 4), "recall": round(float(m.box.mr), 4)})
+    results["size_eval"] = {"conf": a.conf, "images": n_eval, **by_size}
     meta_path = data_root / "test_meta.json"
     if split == "test" and meta_path.exists():
         from class_eval import svanstrom_eval

@@ -1,5 +1,6 @@
 """
-Svanstrom kizilotesi (IR) videolarini YOLO formatina hazirlar.
+Svanstrom videolarini YOLO formatina hazirlar: kizilotesi (--sensor IR, varsayilan) ya da
+normal kamera (--sensor V; 285 video, 640x512).
 
 Kaynak: Svanstrom, Alonso-Fernandez, Englund, "A dataset for multi-sensor drone detection",
 Data in Brief 39 (2021), Zenodo 10.5281/zenodo.5500576. 365 IR video (320x256, 30 FPS, ~10 sn):
@@ -15,6 +16,7 @@ Mesafe sinifi (CLOSE/MEDIUM/DISTANT) Video_dataset_description.xlsx'ten okunur.
 
     python ml\\thermal\\prepare_svanstrom_ir.py --root %USERPROFILE%\\data\\svanstrom --inspect
     python ml\\thermal\\prepare_svanstrom_ir.py --root %USERPROFILE%\\data\\svanstrom --every 5
+    python ml\\thermal\\prepare_svanstrom_ir.py --sensor V --every 5        # normal kamera
 """
 from __future__ import annotations
 
@@ -32,23 +34,22 @@ from yolo_dataset import write_data_yaml, write_sample, xywh_to_yolo  # noqa: E4
 from svanstrom_labels import read_labels  # noqa: E402
 
 HOME = pathlib.Path.home()
-OUT = HOME / "data" / "drone_thermal_svanstrom" / "yolo"
+OUT = {"IR": HOME / "data" / "drone_thermal_svanstrom" / "yolo",
+       "V": HOME / "data" / "drone_vision_svanstrom" / "yolo"}
 CLASSES = ["drone", "bird", "airplane", "helicopter"]          # YOLO sinif sirasi (0 = drone)
-NAME_RE = re.compile(r"IR_(DRONE|BIRD|AIRPLANE|HELICOPTER)_(\d+)\.mp4$", re.I)
-
-
-def find_videos(root: pathlib.Path):
+def find_videos(root: pathlib.Path, sensor: str = "IR"):
+    name_re = re.compile(rf"^{sensor}_(DRONE|BIRD|AIRPLANE|HELICOPTER)_(\d+)\.mp4$", re.I)
     vids = []
-    for mp4 in sorted(root.rglob("IR_*.mp4")):
-        m = NAME_RE.search(mp4.name)
+    for mp4 in sorted(root.rglob(f"{sensor}_*.mp4")):
+        m = name_re.search(mp4.name)
         lab = mp4.with_name(mp4.stem + "_LABELS.mat")
         if m and lab.exists():
             vids.append({"video": mp4, "labels": lab, "cls": m.group(1).upper(), "num": int(m.group(2))})
     return vids
 
 
-def read_description(root: pathlib.Path):
-    """(sinif, numara) -> {"distance": ..., "drone_type": ...} (yalnizca IR satirlari)."""
+def read_description(root: pathlib.Path, sensor: str = "IR"):
+    """(sinif, numara) -> {"distance": ..., "drone_type": ...} (yalnizca o sensorun satirlari)."""
     xlsx = next(root.rglob("Video_dataset_description.xlsx"), None)
     if xlsx is None:
         print("UYARI: Video_dataset_description.xlsx bulunamadi; mesafe bilgisi olmadan devam")
@@ -57,7 +58,7 @@ def read_description(root: pathlib.Path):
     ws = openpyxl.load_workbook(xlsx, read_only=True).worksheets[0]
     meta = {}
     for row in list(ws.iter_rows(values_only=True))[1:]:
-        if not row or str(row[0]).strip().upper() != "IR":
+        if not row or str(row[0]).strip().upper() != sensor:
             continue
         meta[(str(row[1]).strip().upper(), int(row[2]))] = {
             "distance": str(row[3]).strip().upper() if row[3] else "UNKNOWN",
@@ -122,15 +123,17 @@ def write_sample_multi(out, split, name, frame, boxes, classes):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=str(HOME / "data" / "svanstrom"))
-    ap.add_argument("--out", default=str(OUT))
+    ap.add_argument("--sensor", choices=["IR", "V"], default="IR")
+    ap.add_argument("--out", default=None, help="varsayilan: sensore gore ~/data/drone_*_svanstrom/yolo")
     ap.add_argument("--every", type=int, default=5, help="her N karede bir kare (30 FPS -> 6 kare/sn)")
     ap.add_argument("--inspect", action="store_true")
     a = ap.parse_args()
-    root, out = pathlib.Path(a.root), pathlib.Path(a.out)
-    videos = find_videos(root)
+    root = pathlib.Path(a.root)
+    out = pathlib.Path(a.out) if a.out else OUT[a.sensor]
+    videos = find_videos(root, a.sensor)
     if not videos:
-        raise SystemExit(f"{root} altinda IR_*.mp4 + _LABELS.mat bulunamadi")
-    meta = read_description(root)
+        raise SystemExit(f"{root} altinda {a.sensor}_*.mp4 + _LABELS.mat bulunamadi")
+    meta = read_description(root, a.sensor)
     assign_splits(videos, meta)
 
     table = defaultdict(lambda: defaultdict(int))
@@ -139,7 +142,7 @@ def main():
     if a.inspect:
         classes, frames = read_labels(videos[0]["labels"])
         n_obj = sum(len(b) for f in frames for b in f.values())
-        print(f"{len(videos)} IR video. Ornek: {videos[0]['video'].name} -> siniflar {classes}, "
+        print(f"{len(videos)} {a.sensor} video. Ornek: {videos[0]['video'].name} -> siniflar {classes}, "
               f"{len(frames)} kare, {n_obj} kutu, ilk kare {frames[0]}")
         for s in ("train", "val", "test"):
             print(f"  {s:<5} {sum(table[s].values()):>3} video: {dict(sorted(table[s].items()))}")

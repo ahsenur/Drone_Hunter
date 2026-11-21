@@ -211,6 +211,19 @@ Yorum ve sinirlar:
   yanlis alarmi hala %20-25; uzak drone (%9) cozulmedi. Egitim: 30 epoch, 2.6 saat; dogrulama mAP50 en iyi 0.87 (epoch 17).
 - Termal modelde oldugu gibi helikopter en sik karisan sinif. Uzak hedef her iki kamerada da acik problem.
 
+**Daha buyuk model denemesi (YOLOv8s, ~3 kat parametre, ayni veri ve 30 epoch, 3.8 saat):**
+
+| | YOLOv8n (kullanilan) | YOLOv8s |
+|---|---|---|
+| Svanstrom: ucak / kus / helikopter karesinde "drone" deme | 0.25 / **0.06** / 0.21 | 0.26 / 0.11 / 0.22 |
+| Svanstrom: drone yakalama yakin / orta / uzak | 0.99 / **0.96** / **0.09** | 0.99 / 0.91 / 0.02 |
+| Acik test kumesi: kucuk / orta / buyuk drone | 0.70 / 0.80 / 0.89 | **0.76 / 0.84 / 0.93** |
+
+- Buyuk model Svanstrom'da daha iyi degil, biraz daha kotu; yalnizca ilk acik test kumesinde onde (ilk modelin seviyesine geri dondu).
+- Dogrulama mAP50 epoch 15'te en yuksek (0.86), sonra 0.80'e dustu: veri miktarina gore fazla kapasite / asiri uyum belirtisi.
+  Sinirlayan model boyutu degil, karistirici sinif verisinin azligi (195 egitim videosu).
+- Sistemde kucuk model kaliyor: Svanstrom'da daha iyi ve kare basina ~3 kat daha hizli.
+
 ## Termal drone modeli
 
 Veri: **Svanstrom IR videolari** (akustik testte kullanilan veri setinin kizilotesi kismi; Zenodo 10.5281/zenodo.5500576):

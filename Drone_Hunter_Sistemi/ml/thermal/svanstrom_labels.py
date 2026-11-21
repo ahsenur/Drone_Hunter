@@ -70,6 +70,22 @@ def _find_gtruth(obj, depth=0):
     return None
 
 
+def _as_boxes(value) -> np.ndarray:
+    """Bir sinifin kare etiketini (k, 4) diziye cevirir. Iki bicim var:
+    eski: dogrudan [x, y, w, h] sayilari; yeni (bazi dosyalarda): {Position: [...], LabelUIDs: ...}
+    yapisi ya da bu yapilarin dizisi."""
+    if value is None:
+        return np.empty((0, 4))
+    if hasattr(value, "_fieldnames"):
+        return _as_boxes(getattr(value, "Position", None))
+    if isinstance(value, np.ndarray) and value.dtype == object:
+        parts = [_as_boxes(v) for v in value.ravel()]
+        parts = [p for p in parts if p.size]
+        return np.vstack(parts) if parts else np.empty((0, 4))
+    b = np.asarray(value, dtype=float)
+    return b.reshape(-1, 4) if b.size else np.empty((0, 4))
+
+
 def read_labels(path) -> Tuple[List[str], List[Dict[str, List[Box]]]]:
     """(sinif_adlari, kareler) doner. kareler[i] = {"DRONE": [(x, y, w, h), ...], ...}."""
     gt = None
@@ -84,10 +100,9 @@ def read_labels(path) -> Tuple[List[str], List[Dict[str, List[Box]]]]:
     for fr in np.atleast_1d(gt.LabelData):
         entry: Dict[str, List[Box]] = {}
         for c in classes:
-            b = np.asarray(getattr(fr, c, np.empty(0)), dtype=float)
+            b = _as_boxes(getattr(fr, c, None))
             if b.size == 0:
                 continue
-            b = b.reshape(-1, 4)
             entry[c] = [(x - 1.0, y - 1.0, w, h) for x, y, w, h in b if w > 0 and h > 0]
         frames.append(entry)
     return classes, frames

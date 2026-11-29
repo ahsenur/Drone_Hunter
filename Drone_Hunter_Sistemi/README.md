@@ -401,6 +401,42 @@ Grafikler: `experiments/results/real_fusion/fusion_curves_adapted.png`,
 - Ucak/kus videolari arka plan sesiyle eslendi (Svanstrom'da bu siniflarin sesi yok).
 - Dogrulama videolari dedektor egitiminde en iyi donemi secmek icin kullanilmisti.
 
+### Gercek esli dogrulama: Anti-UAV-RGBT (Kasim 2026)
+
+Sanal eslestirmeyi gercek veriyle kontrol etmek icin Anti-UAV-RGBT (Jiang ve ark., 318 es zamanli
+RGB + termal video; her dizide GERCEK kosul etiketi: termal crossover TC-EASY/MID/HARD, dusuk isik LI)
+kullanildi. Modeller bu veri setinde EGITILMEDI (capraz veri seti testi). Dogrulama + test
+bolumlerinden her 10. kare: 14.755 kare cifti. Kod: `experiments/real_fusion/extract_scores_antiuav.py`,
+`antiuav_eval.py`; sonuc: `experiments/results/real_fusion_antiuav/antiuav_eval.csv`.
+
+**1. Sanal eslestirme varsayimi gercek eslerde buyuk olcude tutuyor.** Iki kamerada da drone olan
+13.753 karede (guven esigi 0.25):
+
+| Kosul | Kamera yakalar | Termal yakalar | Ikisi birden kacirir (gozlenen) | Bagimsizlik tahmini | Korelasyon |
+|---|---|---|---|---|---|
+| Hepsi | 0.55 | 0.36 | 0.305 | 0.291 | 0.06 |
+| Termal crossover yok | 0.64 | 0.50 | 0.178 | 0.179 | 0.00 |
+| TC-EASY | 0.62 | 0.29 | 0.253 | 0.266 | -0.06 |
+| TC-MID | 0.46 | 0.29 | 0.403 | 0.388 | 0.06 |
+| TC-HARD | 0.36 | 0.18 | 0.539 | 0.521 | 0.10 |
+| Dusuk isik (LI) | 0.58 | 0.62 | 0.179 | 0.161 | 0.08 |
+
+Hatalar neredeyse bagimsiz; zor kosullarda hafif pozitif iliski var (ikisinin birden kacirmasi
+bagimsizlik tahmininden 1-2 puan fazla). Yani sanal eslestirme sonuclari kabaca gecerli, zor
+kosullarda biraz IYIMSER.
+
+**2. Gercek termal crossover termali yariya indiriyor** (0.50 -> 0.18); kamera ile birlikte "en az
+biri yakalar" orani 0.82 -> 0.46. Dusuk isikta termal kameradan iyi (0.62 vs 0.58).
+
+**3. Esikler veri setleri arasinda tasinmiyor.** Svanstrom'un kus/ucak/helikopter karelerinde yanlis
+alarm %1'e ayarlanan esiklerle Anti-UAV test kareleri: kamera 0.085, termal 0.00, noisy-OR 0.145
+yakalama (%5'te: kamera 0.37, noisy-OR 0.30). Termal model Svanstrom'da kus/ucaga yuksek guven
+verdigi icin esigi 0.70'e cikiyor, Anti-UAV'daki dronelara ise dusuk guven veriyor. Bu, ortama ve
+sahaya gore esik kalibrasyonunun (CFAR fikri) neden gerekli oldugunu gercek veriyle gosteriyor.
+
+Sinirlar: Anti-UAV'da drone'suz kare cok az (202), yanlis alarm burada olculemez; ses yok.
+Sonraki adim: modelleri Anti-UAV egitim bolumuyle ince ayarlamak ve ayni olcumu tekrarlamak.
+
 ## Planli (henuz yok)
 
 - Kamera ve termal modellerin egitilip sonuclarinin bu README'ye eklenmesi (hatlar hazir)

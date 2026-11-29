@@ -1,0 +1,16 @@
+{
+  "rows": 14755,
+  "every": 10,
+  "splits": "val,test",
+  "seconds": 1634,
+  "models": {
+    "V": [
+      "models/vision_drone4.pt",
+      640
+    ],
+    "IR": [
+      "models/thermal_drone.pt",
+      1280
+    ]
+  }
+}

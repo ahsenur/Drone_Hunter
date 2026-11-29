@@ -1,0 +1,21 @@
+{
+  "every": 10,
+  "device": "0",
+  "limit": 0,
+  "started": "Tue Nov 24 21:51:03 2026",
+  "A": {
+    "clips": 90,
+    "rows": 7200
+  },
+  "V": {
+    "videos": 90,
+    "rows": 37375,
+    "seconds": 1748
+  },
+  "IR": {
+    "videos": 110,
+    "rows": 35200,
+    "seconds": 569
+  },
+  "finished": "Tue Nov 24 22:31:39 2026"
+}

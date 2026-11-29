@@ -1,0 +1,20 @@
+{
+ "thresholds_clean_fpr1": {
+  "V": 0.56885,
+  "IR": 0.55273,
+  "A": 0.41436,
+  "ortalama": 0.28732,
+  "en_buyuk": 0.59912,
+  "noisy_or": 0.70471395915724,
+  "sabit_agirlik_temiz": 0.7901101371722756,
+  "sabit_agirlik_karisik": 0.8499990064716899,
+  "kaliteye_duyarli": 0.8218758754219868,
+  "sizinti_kontrolu_skorsuz": 0.5036184056326293
+ },
+ "n_fit": 6000,
+ "n_eval": 3000,
+ "repeats": 10,
+ "audio_model": "adapted",
+ "holdout": "",
+ "quality": "relative"
+}

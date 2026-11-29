@@ -306,6 +306,101 @@ Yorum ve sinirlar:
 - PCEN'in uyarlamasiz kazanci (0.80 -> 0.88 klip AUC) 45 kayitta; 90 kaydin tamaminda 0.707 -> 0.744. Kucuk ama ayni yonde.
 - Sistemde kullanilacak model: `models/acoustic_cnn_pcen_eq_adapted.pt` (repoda degil, `*.pt` git disi).
 
+## Gercek dedektor ciktilariyla bozulma altinda fuzyon (Kasim 2026)
+
+Onceki fuzyon sonuclari yalnizca sentetik sensor modelleriyle olculmustu. Bu deneyde egitilmis
+UC GERCEK dedektorun (kamera `vision_drone4.pt`, termal `thermal_drone.pt`, ses
+`acoustic_cnn_pcen_eq_adapted.pt`) Svanstrom verisinde, egitimde hic gormedikleri videolar ve
+kayitlar uzerindeki ciktilari kullanildi. Kod: `experiments/real_fusion/`, model:
+`src/research_core/quality_fusion.py`, testler: `tests/test_quality_fusion.py`.
+
+    powershell -ExecutionPolicy Bypass -File experiments\real_fusion\run_real_fusion.ps1   # GPU, ~40 dk
+    python experiments/real_fusion/fusion_eval.py            # GPU'suz, ~15 sn
+    python experiments/real_fusion/report.py                 # tablo + grafik
+
+**Kontrollu bozulmalar** (`degrade.py`, 3 seviye): kamerada sis, karanlik, gurultu, bulaniklik;
+termalde gurultu, bulaniklik, kontrast kaybi (termal "crossover"); seste pembe gurultu
+(SNR +10 / 0 / -10 dB, "ruzgar"). 37.375 kamera, 35.200 termal kare olcumu, 7.200 ses penceresi.
+
+**Sanal (chimeric) ornekler - onemli varsayim.** Svanstrom'daki kamera ve termal videolar ayni
+yerde ama AYNI ANDA cekilmemis (kareler karsilastirildi, drone farkli konumlarda); ses kayitlari
+da ayri. Bu yuzden her test ornegi ayni sinif + ayni mesafe grubundan secilen gercek bir kamera
+karesi, gercek bir termal kare ve gercek bir ses penceresinden kurulur (cok-biyometrik fuzyonda
+kullanilan "virtual users" yontemi). Varsayim: sinif ve mesafe bilindiginde sensor hatalari
+bagimsizdir. Gercek senkron kayit bu varsayimi test etmek icin hala gerekli.
+
+**Bolme:** fuzyon egitimi = kamera/termal DOGRULAMA videolari + uyarlamada kullanilmamis ses
+kayitlarinin yarisi; fuzyon testi = TEST videolari + diger yari. 10 farkli rastgele eslestirme.
+
+### 1. Bulgu: kalite ozellikleri sinifi ele veriyordu (kisayol)
+
+Ilk denemede "kaliteye duyarli" fuzyon her senaryoda en iyiydi, hatta senaryoya ozel egitilmis
+ust siniri bile geciyordu. Kontrol icin modele dedektor skorlarini HIC vermeden yalnizca kalite
+ozelliklerini (parlaklik, kontrast, keskinlik, gurultu, ses seviyesi...) verdik:
+
+| Kalite ozelligi nasil alindi | Skorsuz "sizinti kontrolu" AUC (0.5 olmali) |
+|---|---|
+| Karenin mutlak kalitesi | **0.97** (temiz), 0.93 (karisik) |
+| Karenin kendi temiz haline gore farki | 0.70 - 0.84 (bozuk senaryolar) |
+| **Ortam kalitesi** (ayni kosuldaki baska karelerden; kullanilan) | **0.50** |
+
+Yani veri setinde drone videolari ile kus/ucak/helikopter videolari farkli sahnelerde cekildigi
+icin model "guvenilirlik" degil "bu hangi sahne" ogreniyordu. Asagidaki tum sonuclar kisayolu
+kapatan **ortam kalitesi** ile alindi: kalite yalnizca ortami (sis, karanlik, ruzgar) anlatir.
+Sahada karsiligi: sisi/karanligi hedeften degil sahnenin genelinden olcmek.
+
+### 2. Sonuclar (AUC, 10 eslestirmenin ortalamasi, std <= 0.01)
+
+| Yontem | temiz | sis-3 | gece-3 | kamera gurultu-3 | termal kontrast-3 | ruzgar-3 | sis+ruzgar-3 | karisik |
+|---|---|---|---|---|---|---|---|---|
+| Yalniz kamera | 0.798 | 0.675 | 0.525 | 0.437 | 0.798 | 0.798 | 0.675 | 0.666 |
+| Yalniz termal | 0.695 | 0.695 | 0.695 | 0.695 | 0.508 | 0.695 | 0.695 | 0.619 |
+| Yalniz ses | 0.978 | 0.978 | 0.978 | 0.978 | 0.978 | 0.771 | 0.771 | 0.940 |
+| Noisy-OR | 0.963 | 0.959 | 0.964 | 0.955 | 0.969 | 0.816 | 0.775 | 0.911 |
+| Ogrenilen sabit agirlik, temiz veriyle | 0.974 | 0.960 | 0.971 | 0.948 | 0.977 | 0.849 | 0.789 | 0.922 |
+| Ogrenilen sabit agirlik, bozuk veriyle | **0.980** | 0.970 | **0.976** | 0.962 | 0.980 | **0.854** | **0.804** | 0.935 |
+| Kaliteye duyarli agirlik | 0.977 | **0.971** | 0.974 | **0.973** | **0.982** | 0.821 | 0.747 | **0.939** |
+
+Saha metrigi (alarm esigi temiz veride yanlis alarm %1'e bir kez sabitlenir, ortam degisince
+degismez) -> tespit orani / yanlis alarm orani:
+
+| Yontem | temiz | gece-3 | ruzgar-3 | sis+ruzgar-3 | gece+termal kontrast-3 |
+|---|---|---|---|---|---|
+| Yalniz ses | 0.79 / 0.010 | 0.79 / 0.010 | 0.09 / 0.012 | 0.09 / 0.012 | 0.79 / 0.010 |
+| Sabit agirlik, bozuk veriyle | 0.86 / 0.018 | 0.72 / 0.004 | 0.44 / 0.037 | 0.34 / 0.028 | 0.60 / 0.003 |
+| Kaliteye duyarli agirlik | 0.84 / 0.019 | 0.82 / 0.014 | 0.64 / **0.098** | 0.59 / **0.129** | 0.80 / 0.011 |
+
+Grafikler: `experiments/results/real_fusion/fusion_curves_adapted.png`,
+`fusion_weights_adapted.png`. Tum tablolar: `fusion_report_adapted*.md`.
+
+### 3. Durust yorum
+
+- **Fuzyonun asil faydasi baskin sensor bozuldugunda ortaya cikiyor.** Bu veride en guclu sensor
+  ses (yakin mesafe kayitlari, uyarlanmis model). Ruzgarda ses tek basina AUC 0.98 -> 0.77'ye,
+  sabit esikte tespit 0.79 -> 0.09'a dusuyor; fuzyon 0.85 AUC ve 0.44-0.64 tespitle sistemi
+  ayakta tutuyor.
+- **Fuzyonu bozuk orneklerle egitmek her senaryoda temiz veriyle egitmekten iyi** (or. kamera
+  gurultusunde 0.948 -> 0.962). Basit ama olculmus bir tasarim kurali.
+- **Kaliteye duyarli agirliklar yorumlanabilir ve dogru yone gidiyor** (bozulma adi verilmeden):
+  sis arttikca kameranin agirligi 0.39 -> 0.23 -> 0.18 -> 0.15, gece/gurultude ~0.03-0.05;
+  termal kontrast kaybinda termal 0.38 -> 0.17; ruzgarda ses 0.91 -> 0.27.
+- **Ama AUC'de sabit agirliga gore anlamli kazanc yok** (fark -0.06 ile +0.01 arasi; ruzgarda
+  geride). Senaryoya ozel egitilmis ust sinir da sabit agirligi gecemiyor: dedektorlerin
+  olasiliklari bozulmayi zaten kismen yansitiyor (bozuk sensor dusuk guven veriyor), kaliteye
+  kalan pay kucuk.
+- **Sabit esikte takas:** kaliteye duyarli model karanlik/kontrast kaybinda tespiti koruyor
+  (0.60 -> 0.80) ama ruzgarda yanlis alarmi 3-4 kat artiriyor (0.037 -> 0.098). Bu haliyle
+  sahaya hazir DEGIL; esigin de ortama gore kalibre edilmesi gerekiyor.
+- **Kamera + termal tek basina zayif** (ses olmadan en iyi fuzyon AUC ~0.78, kamera tek basina
+  0.80): kare duzeyinde uzak hedefler ve kus/ucak yanlis alarmlari yuzunden. Bkz.
+  `fusion_report_adapted_noaudio.md`.
+
+### 4. Sinirlar
+- Sanal eslestirme (yukarida). Ses verisi kucuk: fuzyon testinde sinif basina ~7-8 kayit.
+- Bozulmalar basit goruntu/ses islemleri; gercek sis/gece/ruzgar kaydi degil.
+- Ucak/kus videolari arka plan sesiyle eslendi (Svanstrom'da bu siniflarin sesi yok).
+- Dogrulama videolari dedektor egitiminde en iyi donemi secmek icin kullanilmisti.
+
 ## Planli (henuz yok)
 
 - Kamera ve termal modellerin egitilip sonuclarinin bu README'ye eklenmesi (hatlar hazir)

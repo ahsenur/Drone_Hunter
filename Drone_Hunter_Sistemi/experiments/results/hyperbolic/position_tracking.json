@@ -1,0 +1,33 @@
+{
+  "A_tek_atis": {
+    "iz_kurulan_tekrar": "20/20",
+    "konum_hatasi_medyan_m": 8.36,
+    "konum_hatasi_p90_m": 29.34,
+    "eta_hatasi_medyan_s": null
+  },
+  "B_kalman_heapsiz": {
+    "iz_kurulan_tekrar": "0/20",
+    "konum_hatasi_medyan_m": null,
+    "konum_hatasi_p90_m": null,
+    "eta_hatasi_medyan_s": null
+  },
+  "C_kalman_heap": {
+    "iz_kurulan_tekrar": "20/20",
+    "konum_hatasi_medyan_m": 2.94,
+    "konum_hatasi_p90_m": 10.17,
+    "eta_hatasi_medyan_s": 1.45
+  },
+  "olay_sayaclari_ortalama": {
+    "B_atilan_gec_olay": 194.0,
+    "C_atilan_gec_olay": 0.0,
+    "C_reddedilen": 0.3
+  },
+  "ayarlar": {
+    "mikrofon_araligi_m": 20,
+    "sigma_t_ms": 0.1,
+    "kamera_sigma_deg": 1.0,
+    "hiz_mps": 12.0,
+    "koruma_yaricapi_m": 50.0,
+    "tekrar": 20
+  }
+}

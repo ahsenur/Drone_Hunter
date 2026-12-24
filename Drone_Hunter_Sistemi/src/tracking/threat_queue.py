@@ -117,7 +117,10 @@ class ThreatPriorityQueue:
         distance_m: float,
         threat_score: float,
         range_source: Optional[str] = None,
+        closing_speed_mps: Optional[float] = None,
     ) -> ThreatEntry:
+        """closing_speed_mps verilirse (ornegin konum Kalman'inin hiz tahmini) mesafe
+        gecmisine oturtulan dogru yerine o kullanilir; Kalman hizi daha az gurultuludur."""
         timestamp = float(timestamp)
         entry = self._entries.get(target_id)
         if entry is None:
@@ -132,7 +135,10 @@ class ThreatPriorityQueue:
         entry.distance_m = float(distance_m)
         entry.threat_score = float(threat_score)
         entry.range_source = range_source
-        entry.closing_speed_mps = closing_speed(entry.history, self.min_span_s, self.min_points)
+        if closing_speed_mps is not None:
+            entry.closing_speed_mps = float(closing_speed_mps)
+        else:
+            entry.closing_speed_mps = closing_speed(entry.history, self.min_span_s, self.min_points)
         entry.arrival_ts = self._arrival_ts(entry)
         self._push(entry)
         return entry
